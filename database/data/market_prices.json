@@ -1293,6 +1293,582 @@
                     "note": "Москва, сайт © 2011–2026, «Монтаж громкоговорителя потолочного, врезного» 500 руб./шт (настенного 450), НДС не указан"
                 }
             ]
+        },
+        {
+            "name": "Демонтаж токосъёмника",
+            "unit": "шт",
+            "section": "electric",
+            "keywords": "токосъем",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "Демонтаж Сервис (Хабаровск) — демонтаж троллей",
+                    "url": "https://demontazh-habarovsk.ru/podemnyh-sooruzheniy/trollej/",
+                    "price_kopecks": 28000,
+                    "note": "Хабаровск, год не указан, снятие токосъёмников (кареток, бугелей), НДС не указан"
+                },
+                {
+                    "title": "РЕМ-КРАН (Тольятти) — прейскурант на ремонт ГПО",
+                    "url": "https://xn----8sbnvijpe.xn--p1ai/?page_id=909",
+                    "price_kopecks": 50000,
+                    "note": "Тольятти, год не указан, до, аналог: ревизия и регулировка токосъёмников блиндотроллей, НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Демонтаж троллеев или шинопровода",
+            "unit": "м",
+            "section": "electric",
+            "keywords": "троллей, троллеи, шинопровод",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "Демонтаж Сервис (Хабаровск) — демонтаж троллей",
+                    "url": "https://demontazh-habarovsk.ru/podemnyh-sooruzheniy/trollej/",
+                    "price_kopecks": 38000,
+                    "note": "Хабаровск, год не указан, алюминиевый закрытый шинопровод (медные троллеи 320 ₽), НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Монтаж токосъёмника",
+            "unit": "шт",
+            "section": "electric",
+            "keywords": "токосъем",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "РЕМ-КРАН (Тольятти) — прейскурант на ремонт ГПО",
+                    "url": "https://xn----8sbnvijpe.xn--p1ai/?page_id=909",
+                    "price_kopecks": 50000,
+                    "note": "Тольятти, год не указан, до, аналог: ревизия и регулировка токосъёмников блиндотроллей, НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Монтаж ВРУ или распределительного шкафа",
+            "unit": "шт",
+            "section": "electric",
+            "keywords": "вру, шкаф распредел, щит этаж, щит распредел",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "ВСК Энерго — сборка и монтаж ВРУ",
+                    "url": "https://www.ykvsk.ru/montazh/vru",
+                    "price_kopecks": 5000000,
+                    "note": "Москва/МО, год не указан, от, ВРУ с АВР 32–630 А, НДС не указан"
+                },
+                {
+                    "title": "Комплексный Энерго Подряд — монтаж ВРУ",
+                    "url": "https://www.energyc.ru/service/montazh/montazh-vru",
+                    "price_kopecks": 3500000,
+                    "note": "Москва, год не указан, от, НДС не указан"
+                },
+                {
+                    "title": "Добрые мастера (Самара) — расценки на электромонтаж",
+                    "url": "https://samara.d-mastera.ru/tseny-na-elektromontazhnye-raboty/",
+                    "price_kopecks": 1722000,
+                    "note": "Самара, 2026, от, аналог: распределительный щит на 72 автомата с расключением, НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Прокладка кабеля в траншее",
+            "unit": "м",
+            "section": "electric",
+            "keywords": "кабел траншее, кабел траншея, кабел траншеи, кабел грунт",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "Мегаватт Сервис — прокладка кабеля в траншее",
+                    "url": "https://xn----7sbahcbnf2a5a5ckeha.xn--p1ai/prokladka-kabelya-v-transhee/",
+                    "price_kopecks": 150000,
+                    "note": "Москва, 2026, кабель 5х240 (5х16 — 330 ₽), НДС не указан"
+                },
+                {
+                    "title": "Mespe — прокладка кабеля в земле",
+                    "url": "https://mespe.ru/prokladka-kabelya-v-zemle-br-cena",
+                    "price_kopecks": 60000,
+                    "note": "Москва, год не указан, от, кабель 0,4 кВ, НДС не указан"
+                },
+                {
+                    "title": "ТПК Опоры Москвы — прокладка кабеля в земле",
+                    "url": "https://1stolb.ru/%D0%BF%D1%80%D0%BE%D0%BA%D0%BB%D0%B0%D0%B4%D0%BA%D0%B0-%D0%BA%D0%B0%D0%B1%D0%B5%D0%BB%D1%8F-%D0%B2-%D0%B7%D0%B5%D0%BC%D0%BB%D0%B5-%D1%86%D0%B5%D0%BD%D0%B0",
+                    "price_kopecks": 30000,
+                    "note": "Москва, год не указан, от, 120–240 мм², только укладка, НДС не указан"
+                },
+                {
+                    "title": "МЭКНИКА — укладка кабеля в траншею",
+                    "url": "https://meknika.ru/ukladka-kabelya-v-transheyu",
+                    "price_kopecks": 30000,
+                    "note": "Москва, год не указан, НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Монтаж датчика движения или открытия",
+            "unit": "шт",
+            "section": "security",
+            "keywords": "датчик движ, датчик открыт, датчик магнитоконт, извещател охран, смк",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "U-NET (Подольск) — установка сигнализации",
+                    "url": "https://podolsk.u-net.ru/uslugi/pozharnaya-signalizaciya/ustanovka",
+                    "price_kopecks": 130000,
+                    "note": "Подольск, МО, год не указан, от, наружный датчик движения (внутренний — 800 ₽), НДС не указан"
+                },
+                {
+                    "title": "КНС Групп — монтаж охранно-пожарной сигнализации",
+                    "url": "https://knsgrupp.ru/signalizacii/montazh-sistemy-ohranno-pozharnoj-signalizacii.html",
+                    "price_kopecks": 120000,
+                    "note": "Москва, 2021, от, проводной ИК датчик, НДС не указан"
+                },
+                {
+                    "title": "Арес (Уфа) — прайс-лист",
+                    "url": "https://www.ares-ufa.ru/uslugi/prays-list-na-uslugi",
+                    "price_kopecks": 60000,
+                    "note": "Уфа, год не указан, монтаж охранного извещателя, без НДС"
+                },
+                {
+                    "title": "Ментор СБ — установка ОПС",
+                    "url": "https://mentorsb.ru/ustanovka-oxranno-pozharnoj-signalizacii/",
+                    "price_kopecks": 46000,
+                    "note": "Москва, 2023, от, датчик движения/разбития/открытия, НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Монтаж дымового извещателя",
+            "unit": "шт",
+            "section": "fire",
+            "keywords": "извещател, извещател дым, извещател пожар, извещател тепл, ип 212, ип 101",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "Ментор СБ — установка ОПС",
+                    "url": "https://mentorsb.ru/ustanovka-oxranno-pozharnoj-signalizacii/",
+                    "price_kopecks": 76000,
+                    "note": "Москва, 2023, от, пожарный извещатель, НДС не указан"
+                },
+                {
+                    "title": "Арес (Уфа) — прайс-лист",
+                    "url": "https://www.ares-ufa.ru/uslugi/prays-list-na-uslugi",
+                    "price_kopecks": 60000,
+                    "note": "Уфа, год не указан, без НДС"
+                },
+                {
+                    "title": "ПожСистемы — монтаж сигнализации",
+                    "url": "https://pozhsystems.ru/services/montazh-sistem-ohrannoj-signalizacii/",
+                    "price_kopecks": 60000,
+                    "note": "Москва, 2025, пожарный извещатель, НДС не указан"
+                },
+                {
+                    "title": "Сектор СБ — цена установки пожарной сигнализации",
+                    "url": "https://sector-sb.ru/montag/montag_pozharnoj_signalizatsii/tsena_ustanovki_pozharnoj_signalizatsii",
+                    "price_kopecks": 45100,
+                    "note": "Москва, год не указан, НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Монтаж оповещателя или табло «Выход»",
+            "unit": "шт",
+            "section": "fire",
+            "keywords": "оповещател, табло, выход, указател, светоуказател",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "Арес (Уфа) — прайс-лист",
+                    "url": "https://www.ares-ufa.ru/uslugi/prays-list-na-uslugi",
+                    "price_kopecks": 80000,
+                    "note": "Уфа, год не указан, световой оповещатель «Выход», без НДС"
+                },
+                {
+                    "title": "Ментор СБ — установка ОПС",
+                    "url": "https://mentorsb.ru/ustanovka-oxranno-pozharnoj-signalizacii/",
+                    "price_kopecks": 56000,
+                    "note": "Москва, 2023, от, оповещатель/табло «Выход», НДС не указан"
+                },
+                {
+                    "title": "Система пожарной безопасности — световое оповещение",
+                    "url": "https://spbmchs.ru/montazh/opoveshheniya/svetovye",
+                    "price_kopecks": 50000,
+                    "note": "Москва и МО, 2024, табло «Выход», НДС не указан"
+                },
+                {
+                    "title": "Монтаж ССБ — стоимость установки СОУЭ",
+                    "url": "https://montage-ssb.ru/stoimost-ustanovki-soue",
+                    "price_kopecks": 40000,
+                    "note": "Москва, 2021, табло «Выход», НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Монтаж прибора охранной сигнализации",
+            "unit": "шт",
+            "section": "security",
+            "keywords": "прибор охран",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "U-NET (Подольск) — установка сигнализации",
+                    "url": "https://podolsk.u-net.ru/uslugi/pozharnaya-signalizaciya/ustanovka",
+                    "price_kopecks": 300000,
+                    "note": "Подольск, МО, год не указан, ППК на 10–20 лучей (2 луча — 1800 ₽), НДС не указан"
+                },
+                {
+                    "title": "КНС Групп — монтаж охранно-пожарной сигнализации",
+                    "url": "https://knsgrupp.ru/signalizacii/montazh-sistemy-ohranno-pozharnoj-signalizacii.html",
+                    "price_kopecks": 300000,
+                    "note": "Москва, 2021, ППК на 10–20 лучей, НДС не указан"
+                },
+                {
+                    "title": "Ментор СБ — установка ОПС",
+                    "url": "https://mentorsb.ru/ustanovka-oxranno-pozharnoj-signalizacii/",
+                    "price_kopecks": 180000,
+                    "note": "Москва, 2023, от, ППК с расключением, НДС не указан"
+                },
+                {
+                    "title": "ПожСистемы — монтаж охранной сигнализации",
+                    "url": "https://pozhsystems.ru/services/montazh-sistem-ohrannoj-signalizacii/",
+                    "price_kopecks": 120000,
+                    "note": "Москва, 2025, ППК с расключением, НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Монтаж приёмно-контрольного прибора",
+            "unit": "шт",
+            "section": "fire",
+            "keywords": "прибор приемно, ппк, ппкоп, контрольно приемн",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "Сектор СБ — цена установки пожарной сигнализации",
+                    "url": "https://sector-sb.ru/montag/montag_pozharnoj_signalizatsii/tsena_ustanovki_pozharnoj_signalizatsii",
+                    "price_kopecks": 470000,
+                    "note": "Москва, год не указан, прибор на 24 шлейфа (1–4 шл. — 1280 ₽), НДС не указан"
+                },
+                {
+                    "title": "LAN-I — прайс на монтаж систем безопасности",
+                    "url": "https://www.lan-i.ru/price/",
+                    "price_kopecks": 180000,
+                    "note": "Москва, 2026, монтаж ППКОП, НДС не указан"
+                },
+                {
+                    "title": "КНС Групп — монтаж охранно-пожарной сигнализации",
+                    "url": "https://knsgrupp.ru/signalizacii/montazh-sistemy-ohranno-pozharnoj-signalizacii.html",
+                    "price_kopecks": 150000,
+                    "note": "Москва, 2021, НДС не указан"
+                },
+                {
+                    "title": "Арес (Уфа) — прайс-лист",
+                    "url": "https://www.ares-ufa.ru/uslugi/prays-list-na-uslugi",
+                    "price_kopecks": 150000,
+                    "note": "Уфа, год не указан, без НДС"
+                }
+            ]
+        },
+        {
+            "name": "Монтаж ручного извещателя",
+            "unit": "шт",
+            "section": "fire",
+            "keywords": "извещател ручн, ипр",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "Ментор СБ — установка ОПС",
+                    "url": "https://mentorsb.ru/ustanovka-oxranno-pozharnoj-signalizacii/",
+                    "price_kopecks": 76000,
+                    "note": "Москва, 2023, от, пожарный извещатель (дымовой/тепловой/ручной), НДС не указан"
+                },
+                {
+                    "title": "Арес (Уфа) — прайс-лист",
+                    "url": "https://www.ares-ufa.ru/uslugi/prays-list-na-uslugi",
+                    "price_kopecks": 60000,
+                    "note": "Уфа, год не указан, без НДС"
+                },
+                {
+                    "title": "ПожСистемы — монтаж сигнализации",
+                    "url": "https://pozhsystems.ru/services/montazh-sistem-ohrannoj-signalizacii/",
+                    "price_kopecks": 60000,
+                    "note": "Москва, 2025, пожарный извещатель, НДС не указан"
+                },
+                {
+                    "title": "Сектор СБ — цена установки пожарной сигнализации",
+                    "url": "https://sector-sb.ru/montag/montag_pozharnoj_signalizatsii/tsena_ustanovki_pozharnoj_signalizatsii",
+                    "price_kopecks": 45100,
+                    "note": "Москва, год не указан, НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Монтаж IP-камеры",
+            "unit": "шт",
+            "section": "video",
+            "keywords": "камер, видеокамер",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "Videonablydenie.ru — цены на установку камер",
+                    "url": "https://videonablydenie.ru/ceny",
+                    "price_kopecks": 350000,
+                    "note": "Москва, год не указан, уличная IP-камера до 3 м (в помещении 3000 ₽), НДС не указан"
+                },
+                {
+                    "title": "Наблюдатель — стоимость монтажных работ",
+                    "url": "https://n-23.ru/mount/engineering",
+                    "price_kopecks": 250000,
+                    "note": "Краснодар, 2026, без материалов, НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Монтаж камеры (частный дом)",
+            "unit": "шт",
+            "section": "video",
+            "keywords": "камер дом",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "Videonablydenie.ru — цены на установку камер",
+                    "url": "https://videonablydenie.ru/ceny",
+                    "price_kopecks": 350000,
+                    "note": "Москва, год не указан, аналог: уличная камера до 3 м, НДС не указан"
+                },
+                {
+                    "title": "Готово Сервис — видеонаблюдение в частном доме",
+                    "url": "https://gotovoservice.ru/ustanovka-videonablyudeniya/videonablyudenie-v-chastnom-dome/",
+                    "price_kopecks": 150000,
+                    "note": "Москва и МО, год не указан, монтаж уличной камеры, НДС не указан"
+                },
+                {
+                    "title": "МосАльпинист — монтаж камер",
+                    "url": "https://mosalpinist.ru/uslugi/montazh-kamer-videonablyudeniya/",
+                    "price_kopecks": 150000,
+                    "note": "Москва и МО, 2026, от, уличная камера на стену, НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Монтаж турникета-трипода",
+            "unit": "шт",
+            "section": "access",
+            "keywords": "турникет",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "Dr.Doors — установка турникетов-триподов",
+                    "url": "https://www.drdoors-msc.ru/Ustanovka-turniketov-tripodov.html",
+                    "price_kopecks": 1674000,
+                    "note": "Москва и МО, год не указан, без ПНР, НДС не указан"
+                },
+                {
+                    "title": "U-NET — установка турникетов",
+                    "url": "https://u-net.ru/uslugi/kontrol-dostupa-skud/turniketi/ustanovka-i-montaz",
+                    "price_kopecks": 1000000,
+                    "note": "Москва, год не указан, двусторонний трипод, НДС не указан"
+                },
+                {
+                    "title": "ИТТСС — монтаж СКУД",
+                    "url": "https://ittss.ru/slabotochnye-sistemy/montazh-i-obsluzhivanie-skud/",
+                    "price_kopecks": 550000,
+                    "note": "Москва, 2025, от, НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Монтаж электромагнитного замка",
+            "unit": "шт",
+            "section": "access",
+            "keywords": "замок, замок электромагнит",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "Наблюдатель — стоимость монтажных работ",
+                    "url": "https://n-23.ru/mount/engineering",
+                    "price_kopecks": 250000,
+                    "note": "Краснодар, 2026, без материалов, НДС не указан"
+                },
+                {
+                    "title": "Сектор-СБ — цена монтажа СКУД",
+                    "url": "https://sector-sb.ru/montag/montag_skud/tsena_ustanovki_skud",
+                    "price_kopecks": 160000,
+                    "note": "Москва, год не указан, НДС не указан"
+                },
+                {
+                    "title": "ИТТСС — монтаж СКУД",
+                    "url": "https://ittss.ru/slabotochnye-sistemy/montazh-i-obsluzhivanie-skud/",
+                    "price_kopecks": 150000,
+                    "note": "Москва, 2025, от, монтаж и подключение, НДС не указан"
+                },
+                {
+                    "title": "Система-СКУД — установка электромагнитного замка",
+                    "url": "https://sistema-skud.ru/ustanovka-elektromagnitnogo-zamka/",
+                    "price_kopecks": 150000,
+                    "note": "Москва и МО, 2026, от, НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Монтаж гофротрубы или трубы ПВХ",
+            "unit": "м",
+            "section": "electric",
+            "keywords": "труб гофр, гофротруб, труб пвх, труб пнд, пнд, гофрированн",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "Электрик Срочно — прайс-лист",
+                    "url": "https://elektrik-srochno.ru/prajs-list/",
+                    "price_kopecks": 35000,
+                    "note": "Москва и МО, 2025, от, гофра до 40 мм, аналог: вместе с кабелем, НДС не указан"
+                },
+                {
+                    "title": "gor-nn.ru — цены на электромонтаж",
+                    "url": "https://gor-nn.ru/prices.html",
+                    "price_kopecks": 19200,
+                    "note": "Нижний Новгород, 2026, гофра/ПНД 50 мм, НДС не указан"
+                },
+                {
+                    "title": "Констарт Студио — электромонтаж",
+                    "url": "https://konstartstudio.ru/uslugi/elektromontazhnye-raboty",
+                    "price_kopecks": 15000,
+                    "note": "Москва, год не указан, труба ПВХ/ПНД до 20 мм, НДС не указан"
+                },
+                {
+                    "title": "0220.ru — прайс",
+                    "url": "https://0220.ru/prajs",
+                    "price_kopecks": 10000,
+                    "note": "Москва и МО, 2026, ПВХ-труба, НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Прокладка кабеля в коробе или кабель-канале",
+            "unit": "м",
+            "section": "electric",
+            "keywords": "кабел, провод, кабел короб, кабел канал",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "Электрик Срочно — прайс-лист",
+                    "url": "https://elektrik-srochno.ru/prajs-list/",
+                    "price_kopecks": 50000,
+                    "note": "Москва и МО, 2025, от, кабель-канал от 100х40, аналог: вместе с монтажом канала, НДС не указан"
+                },
+                {
+                    "title": "Мастера быта — прайс на электромонтаж",
+                    "url": "https://masterabyta.ru/prajs-list-na-elektromontazhnye-raboty/",
+                    "price_kopecks": 24000,
+                    "note": "Москва, 2026, от, НДС не указан"
+                },
+                {
+                    "title": "ЗАО «СИ» — прайс-лист на электромонтаж",
+                    "url": "https://www.zaosi.com/blog/%D0%BF%D1%80%D0%B0%D0%B9%D1%81-%D0%BB%D0%B8%D1%81%D1%82-%D0%BD%D0%B0-%D1%8D%D0%BB%D0%B5%D0%BA%D1%82%D1%80%D0%BE%D0%BC%D0%BE%D0%BD%D1%82%D0%B0%D0%B6%D0%BD%D1%8B%D0%B5-%D1%80%D0%B0%D0%B1%D0%BE/",
+                    "price_kopecks": 18000,
+                    "note": "Москва, 2026, от, силовой кабель в кабель-канале, НДС не указан"
+                },
+                {
+                    "title": "ЕГДУ Казань — цены на электромонтаж",
+                    "url": "https://kazan.egdu.ru/tseny-na-elektromontazhnye-raboty/",
+                    "price_kopecks": 13000,
+                    "note": "Казань, 2026, от, НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Прокладка кабеля на скобах по бетону",
+            "unit": "м",
+            "section": "electric",
+            "keywords": "кабел скоб, кабел бетон",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "Мастера быта — прайс на электромонтаж",
+                    "url": "https://masterabyta.ru/prajs-list-na-elektromontazhnye-raboty/",
+                    "price_kopecks": 22000,
+                    "note": "Москва, 2026, от, НДС не указан"
+                },
+                {
+                    "title": "ЕГДУ Казань — цены на электромонтаж",
+                    "url": "https://kazan.egdu.ru/tseny-na-elektromontazhnye-raboty/",
+                    "price_kopecks": 18000,
+                    "note": "Казань, 2026, от, аналог: открытая прокладка по бетону, НДС не указан"
+                },
+                {
+                    "title": "ТД «Профиль» — прокладка кабеля",
+                    "url": "https://www.td-profile.ru/ustanovka/prokladka-kabelya",
+                    "price_kopecks": 15000,
+                    "note": "Москва и МО, год не указан, от, провод на скобах более 4 мм², НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Прокладка кабеля открыто",
+            "unit": "м",
+            "section": "electric",
+            "keywords": "кабел открыт, провод открыт",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "ЗАО «СИ» — прайс-лист на электромонтаж",
+                    "url": "https://www.zaosi.com/blog/%D0%BF%D1%80%D0%B0%D0%B9%D1%81-%D0%BB%D0%B8%D1%81%D1%82-%D0%BD%D0%B0-%D1%8D%D0%BB%D0%B5%D0%BA%D1%82%D1%80%D0%BE%D0%BC%D0%BE%D0%BD%D1%82%D0%B0%D0%B6%D0%BD%D1%8B%D0%B5-%D1%80%D0%B0%D0%B1%D0%BE/",
+                    "price_kopecks": 40000,
+                    "note": "Москва, 2026, до (150–400 ₽), НДС не указан"
+                },
+                {
+                    "title": "Электрик Срочно — прайс-лист",
+                    "url": "https://elektrik-srochno.ru/prajs-list/",
+                    "price_kopecks": 33000,
+                    "note": "Москва и МО, 2025, от, 2–3 жилы до 16 мм², НДС не указан"
+                },
+                {
+                    "title": "ЕГДУ Казань — цены на электромонтаж",
+                    "url": "https://kazan.egdu.ru/tseny-na-elektromontazhnye-raboty/",
+                    "price_kopecks": 18000,
+                    "note": "Казань, 2026, от, по бетону, НДС не указан"
+                },
+                {
+                    "title": "Профи ремонтник — прокладка кабеля",
+                    "url": "https://profiremontnik.ru/elektrik/prokladka-kabelya/",
+                    "price_kopecks": 8500,
+                    "note": "Москва и МО, 2026, от, НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Прокладка кабеля по лоткам",
+            "unit": "м",
+            "section": "electric",
+            "keywords": "кабел лоток, кабел лотк",
+            "checked_at": "2026-11-30",
+            "sources": [
+                {
+                    "title": "ЗАО «СИ» — прайс-лист на электромонтаж",
+                    "url": "https://www.zaosi.com/blog/%D0%BF%D1%80%D0%B0%D0%B9%D1%81-%D0%BB%D0%B8%D1%81%D1%82-%D0%BD%D0%B0-%D1%8D%D0%BB%D0%B5%D0%BA%D1%82%D1%80%D0%BE%D0%BC%D0%BE%D0%BD%D1%82%D0%B0%D0%B6%D0%BD%D1%8B%D0%B5-%D1%80%D0%B0%D0%B1%D0%BE/",
+                    "price_kopecks": 22000,
+                    "note": "Москва, 2026, по лотку, НДС не указан"
+                },
+                {
+                    "title": "Электрик Срочно — прайс-лист",
+                    "url": "https://elektrik-srochno.ru/prajs-list/",
+                    "price_kopecks": 15000,
+                    "note": "Москва и МО, 2025, от, 2–3 жилы до 2,5 мм², НДС не указан"
+                },
+                {
+                    "title": "ЕГДУ Казань — цены на электромонтаж",
+                    "url": "https://kazan.egdu.ru/tseny-na-elektromontazhnye-raboty/",
+                    "price_kopecks": 9000,
+                    "note": "Казань, 2026, от, 4–5 жил 35–240 мм², НДС не указан"
+                },
+                {
+                    "title": "Инженер-электрик — прокладка кабеля в лотках",
+                    "url": "https://inzhenerelektrik.ru/uslugi-i-ceny/elektromontazh/prokladka-kabelya/v-lotkax",
+                    "price_kopecks": 3000,
+                    "note": "Москва, год не указан, НДС не указан"
+                }
+            ]
         }
     ]
 }
