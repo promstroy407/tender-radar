@@ -25,10 +25,11 @@ use Illuminate\Support\Carbon;
  * @property bool $is_active
  * @property list<array{title: string, url: string, price_kopecks: int, note?: string}>|null $market_sources
  * @property Carbon|null $market_checked_at
+ * @property bool $work_price_is_market цена записана из рынка, а не вписана вручную
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['section', 'name', 'unit', 'work_price_kopecks', 'gesn_code', 'keywords', 'is_active', 'market_sources', 'market_checked_at'])]
+#[Fillable(['section', 'name', 'unit', 'work_price_kopecks', 'gesn_code', 'keywords', 'is_active', 'market_sources', 'market_checked_at', 'work_price_is_market'])]
 class PriceItem extends Model
 {
     /** @use HasFactory<PriceItemFactory> */
@@ -82,6 +83,7 @@ class PriceItem extends Model
             'is_active' => 'boolean',
             'market_sources' => 'array',
             'market_checked_at' => 'date',
+            'work_price_is_market' => 'boolean',
         ];
     }
 }

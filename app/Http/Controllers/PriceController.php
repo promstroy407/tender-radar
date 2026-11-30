@@ -87,7 +87,9 @@ class PriceController extends Controller
 
     public function update(PriceItemRequest $request, PriceItem $item): RedirectResponse
     {
-        $item->update($request->toAttributes());
+        $attributes = $request->toAttributes();
+        // Цену не меняли — она остаётся «из рынка»; вписали свою — она ручная и главнее нормы.
+        $item->update($attributes + ['work_price_is_market' => $item->work_price_is_market && $attributes['work_price_kopecks'] === $item->work_price_kopecks]);
 
         return redirect()->to(route('prices').'#item-'.$item->id)->with('status', 'Сохранено: '.$item->name.'.');
     }

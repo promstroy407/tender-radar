@@ -9,9 +9,9 @@ use App\Services\Normatives\NormativePrice;
 use App\Services\Normatives\NormativePricer;
 
 /**
- * Цена работы за единицу позиции прайса в регионе тендера (решение заказчика 26.11.2026):
- * ваша цена (вписанная вручную или записанная из рынка); если её нет — по нормативам
- * (ГЭСН × ставка труда региона + НР + СП); если и норм нет — максимальная рыночная.
+ * Цена работы за единицу позиции прайса в регионе тендера: ваша цена, вписанная вручную;
+ * если её нет — большее из нормы (ГЭСН × ставка труда региона + НР + СП) и максимальной
+ * рыночной цены (решения заказчика 26.11 и 30.11.2026).
  */
 class PriceResolver
 {
@@ -24,13 +24,34 @@ class PriceResolver
 
     public function unitPrice(PriceItem $item, string $region): ?int
     {
-        return $item->work_price_kopecks ?? $this->normative($item, $region)->kopecksPerUnit ?? $item->marketPriceKopecks();
+        return $this->resolve($item, $region)[0];
     }
 
-    /** Цена взята с рынка: ни вашей цены, ни нормы нет. */
+    /** Цена взята с рынка (оценка): вашей ручной цены нет, а рынок не ниже нормы. */
     public function isMarket(PriceItem $item, string $region): bool
     {
-        return $this->normative($item, $region) === null && $item->work_price_kopecks === null && $item->marketPriceKopecks() !== null;
+        return $this->resolve($item, $region)[1];
+    }
+
+    /**
+     * Ваша ручная цена главнее всего. Иначе — большее из нормы ГЭСН и рынка
+     * (решение заказчика 30.11.2026: рынок не снижает цену ниже нормы).
+     *
+     * @return array{int|null, bool} цена и «взята с рынка»
+     */
+    private function resolve(PriceItem $item, string $region): array
+    {
+        if ($item->work_price_kopecks !== null && ! $item->work_price_is_market) {
+            return [$item->work_price_kopecks, false];
+        }
+
+        $normative = $this->normative($item, $region)?->kopecksPerUnit;
+        $market = max($item->work_price_kopecks ?? 0, $item->marketPriceKopecks() ?? 0);
+        if ($market === 0) {
+            return [$normative, false];
+        }
+
+        return $normative !== null && $normative >= $market ? [$normative, false] : [$market, true];
     }
 
     public function normative(PriceItem $item, string $region): ?NormativePrice

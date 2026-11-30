@@ -53,6 +53,7 @@ class MarketPriceSeeder extends Seeder
             $max = $item->marketPriceKopecks();
             if ($max !== null && ($item->work_price_kopecks === null || $item->work_price_kopecks < $max)) {
                 $item->work_price_kopecks = $max;
+                $item->work_price_is_market = true;
             }
             $item->save();
         }

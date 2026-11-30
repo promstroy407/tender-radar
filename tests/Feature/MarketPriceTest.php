@@ -10,6 +10,8 @@ use App\Models\EstimateLine;
 use App\Models\PriceItem;
 use App\Models\User;
 use App\Services\Estimates\PriceResolver;
+use App\Services\Normatives\NormativePrice;
+use App\Services\Normatives\NormativePricer;
 use Database\Seeders\MarketPriceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -40,6 +42,43 @@ class MarketPriceTest extends TestCase
         $item->update(['work_price_kopecks' => 90_000]);
         $this->assertSame(90_000, $resolver->unitPrice($item->fresh() ?? $item, '12'));
         $this->assertFalse($resolver->isMarket($item->fresh() ?? $item, '12'));
+    }
+
+    public function test_market_does_not_lower_price_below_norm_but_manual_price_wins(): void
+    {
+        // Норма региона — 2 934,39 ₽/шт (как у дымового извещателя в Подмосковье).
+        $this->app->instance(NormativePricer::class, new class extends NormativePricer
+        {
+            public function __construct() {}
+
+            public function price(PriceItem $item, string $region): ?NormativePrice
+            {
+                return $item->gesn_code === null ? null : new NormativePrice(293_439, (string) $item->gesn_code, '2026-4', 97, 51);
+            }
+        });
+        $resolver = $this->app->make(PriceResolver::class);
+        $item = PriceItem::factory()->create([
+            'gesn_code' => '10-08-002-02', 'work_price_kopecks' => 76_000, 'work_price_is_market' => true,
+            'market_sources' => [['title' => 'Прайс', 'url' => 'https://a.example.test', 'price_kopecks' => 76_000]],
+        ]);
+
+        // Рынок 760 ₽ ниже нормы — считается по норме.
+        $this->assertSame(293_439, $resolver->unitPrice($item, '50'));
+        $this->assertFalse($resolver->isMarket($item, '50'));
+
+        // Рынок выше нормы — по рынку.
+        $item->update(['work_price_kopecks' => 350_000, 'market_sources' => [['title' => 'Прайс', 'url' => 'https://a.example.test', 'price_kopecks' => 350_000]]]);
+        $this->assertSame(350_000, $resolver->unitPrice($item->fresh() ?? $item, '50'));
+        $this->assertTrue($resolver->isMarket($item->fresh() ?? $item, '50'));
+
+        // Вписали свою — она главнее и нормы, и рынка. Сохранение без смены цены её не делает ручной.
+        $admin = User::factory()->admin()->create();
+        $form = ['section' => $item->section->value, 'name' => $item->name, 'unit' => $item->unit, 'gesn_code' => '10-08-002-02', 'keywords' => $item->keywords, 'is_active' => '1'];
+        $this->actingAs($admin)->put('/prices/'.$item->id, $form + ['price_rubles' => '3500'])->assertRedirect();
+        $this->assertTrue((bool) $item->fresh()?->work_price_is_market);
+        $this->actingAs($admin)->put('/prices/'.$item->id, $form + ['price_rubles' => '1000'])->assertRedirect();
+        $this->assertFalse((bool) $item->fresh()?->work_price_is_market);
+        $this->assertSame(100_000, $resolver->unitPrice($item->fresh() ?? $item, '50'));
     }
 
     public function test_seeder_raises_own_price_to_market_maximum_once_per_check(): void
