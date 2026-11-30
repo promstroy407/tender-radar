@@ -28,7 +28,11 @@ class NoticeXmlParser
     public function parse(string $xml): ?ParsedNotice
     {
         $doc = new DOMDocument;
-        if ($xml === '' || ! @$doc->loadXML($xml, LIBXML_NONET | LIBXML_NOBLANKS)) {
+        $previous = libxml_use_internal_errors(true);
+        $loaded = $xml !== '' && $doc->loadXML($xml, LIBXML_NONET | LIBXML_NOBLANKS);
+        libxml_clear_errors();
+        libxml_use_internal_errors($previous);
+        if (! $loaded) {
             return null;
         }
 
@@ -116,7 +120,10 @@ class NoticeXmlParser
         return $value !== null && preg_match('/^\d{10}(\d{2})?$/', $value) === 1 ? $value : null;
     }
 
-    /** «2026-12-07T10:00:00+03:00» → момент времени; мусор — null. */
+    /**
+     * «2026-12-07T10:00:00+03:00» → тот же момент в часовом поясе приложения: при записи
+     * в базу смещение не сохраняется, без перевода срок подачи уехал бы на 3 часа.
+     */
     private function date(?string $value): ?Carbon
     {
         if ($value === null) {
@@ -124,7 +131,7 @@ class NoticeXmlParser
         }
 
         try {
-            return Carbon::parse($value);
+            return Carbon::parse($value)->setTimezone(date_default_timezone_get());
         } catch (Throwable) {
             return null;
         }
