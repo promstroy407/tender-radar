@@ -28,8 +28,8 @@ return new class extends Migration
             $table->string('customer_inn', 12)->nullable();
             // НМЦК; бывает не указана (закупка с неизвестным объёмом).
             $table->unsignedBigInteger('max_price_kopecks')->nullable();
-            $table->timestampTz('published_at');
-            $table->timestampTz('submission_ends_at')->nullable();
+            $table->timestamp('published_at');
+            $table->timestamp('submission_ends_at')->nullable();
             $table->string('contact_person')->nullable();
             $table->string('contact_email')->nullable();
             $table->string('contact_phone', 32)->nullable();
