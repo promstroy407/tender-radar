@@ -22,7 +22,9 @@ class SeedersAndCommandsTest extends TestCase
         Region::query()->whereKey('77')->update(['min_amount_kopecks' => 500_000_000]);
         $this->seed(RegionSeeder::class);
 
-        $this->assertSame(5, Region::query()->count());
+        // Все субъекты России; включены — пять рабочих, остальные только для увлажнения.
+        $this->assertSame(85, Region::query()->count());
+        $this->assertSame(['12', '16', '21', '50', '77'], Region::query()->where('is_enabled', true)->orderBy('code')->pluck('code')->all());
         $this->assertSame(500_000_000, Region::query()->findOrFail('77')->min_amount_kopecks);
         $this->assertSame(100_000_000, Region::query()->findOrFail('16')->min_amount_kopecks);
     }
