@@ -75,10 +75,10 @@ class MarketPriceTest extends TestCase
         $admin = User::factory()->admin()->create();
         $form = ['section' => $item->section->value, 'name' => $item->name, 'unit' => $item->unit, 'gesn_code' => '10-08-002-02', 'keywords' => $item->keywords, 'is_active' => '1'];
         $this->actingAs($admin)->put('/prices/'.$item->id, $form + ['price_rubles' => '3500'])->assertRedirect();
-        $this->assertTrue((bool) $item->fresh()?->work_price_is_market);
+        $this->assertTrue($item->refresh()->work_price_is_market);
         $this->actingAs($admin)->put('/prices/'.$item->id, $form + ['price_rubles' => '1000'])->assertRedirect();
-        $this->assertFalse((bool) $item->fresh()?->work_price_is_market);
-        $this->assertSame(100_000, $resolver->unitPrice($item->fresh() ?? $item, '50'));
+        $this->assertFalse($item->refresh()->work_price_is_market);
+        $this->assertSame(100_000, $resolver->unitPrice($item, '50'));
     }
 
     public function test_seeder_raises_own_price_to_market_maximum_once_per_check(): void
