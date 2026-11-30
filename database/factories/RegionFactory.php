@@ -18,7 +18,8 @@ class RegionFactory extends Factory
     public function definition(): array
     {
         return [
-            'code' => fake()->unique()->numerify('9#'),
+            // Буква и цифра — не совпадёт с настоящими кодами субъектов из сидера.
+            'code' => fake()->unique()->bothify('?#'),
             'name' => 'Регион '.fake()->unique()->numberBetween(1, 1000),
             'is_enabled' => true,
             'min_amount_kopecks' => 100_000_000,
