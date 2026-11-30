@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Eis;
 
 use App\Data\Eis\EisImportResult;
+use App\Enums\EisSource;
 use App\Enums\SettingKey;
 use App\Services\SettingsService;
 use Illuminate\Support\Carbon;
@@ -25,6 +26,7 @@ class EisImportLog
     {
         $this->push([
             'region' => $result->regionCode,
+            'source' => $result->source->value,
             'date' => $result->date->toDateString(),
             'archives' => $result->archives,
             'files' => $result->files,
@@ -35,10 +37,11 @@ class EisImportLog
         ]);
     }
 
-    public function recordError(string $regionCode, Carbon $date, string $error): void
+    public function recordError(string $regionCode, Carbon $date, string $error, EisSource $source = EisSource::Contracts): void
     {
         $this->push([
             'region' => $regionCode,
+            'source' => $source->value,
             'date' => $date->toDateString(),
             'archives' => 0,
             'files' => 0,
@@ -52,7 +55,7 @@ class EisImportLog
     /**
      * Новые сверху.
      *
-     * @return list<array{region: string, date: string, archives: int, files: int, matched: int, saved: int, error: string|null, finished_at: string}>
+     * @return list<array{region: string, source: string, date: string, archives: int, files: int, matched: int, saved: int, error: string|null, finished_at: string}>
      */
     public function entries(): array
     {
@@ -68,6 +71,8 @@ class EisImportLog
             if (is_array($row) && isset($row['region'], $row['date'], $row['finished_at'])) {
                 $entries[] = [
                     'region' => (string) $row['region'],
+                    // Записи до 30.11.2026 — только контракты.
+                    'source' => (string) ($row['source'] ?? EisSource::Contracts->value),
                     'date' => (string) $row['date'],
                     'archives' => (int) ($row['archives'] ?? 0),
                     'files' => (int) ($row['files'] ?? 0),

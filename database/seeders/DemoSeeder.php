@@ -9,6 +9,8 @@ use App\Enums\ProcurementLaw;
 use App\Enums\WorkSection;
 use App\Models\Company;
 use App\Models\Contract;
+use App\Models\PurchaseNotice;
+use App\Services\DemoDataService;
 use Illuminate\Database\Seeder;
 
 /**
@@ -50,6 +52,28 @@ class DemoSeeder extends Seeder
                     'sections' => $sections,
                     'requires_smp_subcontract' => $smp,
                     'company_id' => $company->id,
+                ],
+            );
+        }
+
+        // Закупки по увлажнению: одна открытая, одна с закрытым приёмом заявок.
+        $notices = [
+            ['77', 'Поставка увлажнителей воздуха для детской поликлиники', 48_000_000, 5],
+            ['59', 'Техническое обслуживание пароувлажнителей системы вентиляции', 31_500_000, -3],
+        ];
+        foreach ($notices as $i => [$region, $subject, $priceKopecks, $endsInDays]) {
+            $number = $i + 1;
+            PurchaseNotice::query()->firstOrCreate(
+                ['law' => ProcurementLaw::Fz44, 'purchase_number' => DemoDataService::NOTICE_PREFIX.$number],
+                [
+                    'region_code' => $region,
+                    'placing_way' => 'Электронный аукцион',
+                    'subject' => '[Демо] '.$subject,
+                    'customer_name' => '[Демо] Заказчик закупки '.$number,
+                    'max_price_kopecks' => $priceKopecks,
+                    'published_at' => now()->subDays(7),
+                    'submission_ends_at' => now()->addDays($endsInDays)->setTime(10, 0),
+                    'contact_email' => 'demo-notice'.$number.'@example.invalid',
                 ],
             );
         }

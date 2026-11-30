@@ -30,6 +30,10 @@
         @endforeach
     </nav>
     @if ($active === \App\Enums\ContractFilter::Humidification)
+        <nav class="chips toggles" aria-label="Победители или закупки">
+            <a class="chip active" href="{{ route('home', ['filter' => 'humidification']) }}" aria-current="page">Победители</a>
+            <a class="chip" href="{{ route('purchases') }}">Закупки <span class="n">{{ $openNotices }}</span></a>
+        </nav>
         <nav class="chips toggles" aria-label="Увлажнение: что закупают">
             <a class="chip {{ $humidificationType === null ? 'active' : '' }}" href="{{ route('home', ['filter' => 'humidification'] + $toggles) }}">Всё</a>
             @foreach ($humidificationTypes as $type)

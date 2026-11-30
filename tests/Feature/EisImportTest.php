@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Enums\ContractKind;
+use App\Enums\EisSource;
 use App\Enums\ProcurementLaw;
 use App\Enums\SettingKey;
 use App\Enums\WorkSection;
@@ -16,6 +17,7 @@ use App\Models\Region;
 use App\Models\User;
 use App\Services\Eis\EisImporter;
 use App\Services\Eis\EisImportLog;
+use App\Services\Eis\NoticeImporter;
 use App\Services\SettingsService;
 use App\Services\Sleeper;
 use Illuminate\Console\Scheduling\Event;
@@ -25,12 +27,13 @@ use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Queue;
+use Tests\Concerns\FakesEis;
 use Tests\TestCase;
 use Tests\Unit\ContractXmlParserTest;
-use ZipArchive;
 
 class EisImportTest extends TestCase
 {
+    use FakesEis;
     use RefreshDatabase;
 
     private const TOKEN = 'eis-token-1234567890-abcdef';
@@ -62,6 +65,7 @@ class EisImportTest extends TestCase
 
         (new ImportEisDay('12', '2026-11-20'))->handle(
             $this->app->make(EisImporter::class),
+            $this->app->make(NoticeImporter::class),
             $this->app->make(EisImportLog::class),
         );
 
@@ -90,7 +94,7 @@ class EisImportTest extends TestCase
         $this->assertSame(ContractKind::General, Contract::query()->where('registry_number', '1003')->sole()->kind);
 
         $log = $this->app->make(EisImportLog::class)->entries();
-        $this->assertSame(['region' => '12', 'date' => '2026-11-20', 'archives' => 1, 'files' => 3, 'matched' => 2, 'saved' => 2, 'error' => null], array_diff_key($log[0], ['finished_at' => true]));
+        $this->assertSame(['region' => '12', 'source' => 'contracts', 'date' => '2026-11-20', 'archives' => 1, 'files' => 3, 'matched' => 2, 'saved' => 2, 'error' => null], array_diff_key($log[0], ['finished_at' => true]));
 
         Http::assertSent(fn (Request $request): bool => $request->url() === self::URL
             && str_contains($request->body(), '<orgRegion>12</orgRegion><subsystemType>RGK</subsystemType><documentType44>contract</documentType44>')
@@ -203,7 +207,9 @@ class EisImportTest extends TestCase
 
         $regions = [];
         Queue::assertPushed(ImportEisDay::class, function (ImportEisDay $job) use (&$regions): bool {
-            $regions[] = $job->regionCode;
+            if ($job->source === EisSource::Contracts) {
+                $regions[] = $job->regionCode;
+            }
 
             return true;
         });
@@ -217,9 +223,11 @@ class EisImportTest extends TestCase
 
         $this->command('eis:import', ['--days' => 1, '--until' => '2026-11-20'])->assertSuccessful();
 
+        // Контракты и закупки — две записи об ошибке.
         $log = $this->app->make(EisImportLog::class)->entries();
-        $this->assertCount(1, $log);
+        $this->assertCount(2, $log);
         $this->assertNotNull($log[0]['error']);
+        $this->assertSame(['contracts', 'notices'], collect($log)->pluck('source')->sort()->values()->all());
         Http::assertNothingSent();
     }
 
@@ -229,17 +237,20 @@ class EisImportTest extends TestCase
         Region::factory()->create(['code' => '16']);
 
         $this->command('eis:import', ['--days' => 2, '--until' => '2026-11-20'])
-            ->expectsOutputToContain('Поставлено заданий: 4')
+            ->expectsOutputToContain('Поставлено заданий: 8')
             ->assertSuccessful();
 
         $pushed = [];
         Queue::assertPushed(ImportEisDay::class, function (ImportEisDay $job) use (&$pushed): bool {
-            $pushed[] = $job->regionCode.' '.$job->date;
+            $pushed[] = $job->regionCode.' '.$job->date.' '.$job->source->value;
 
             return true;
         });
         sort($pushed);
-        $this->assertSame(['12 2026-11-19', '12 2026-11-20', '16 2026-11-19', '16 2026-11-20'], $pushed);
+        $this->assertSame([
+            '12 2026-11-19 contracts', '12 2026-11-19 notices', '12 2026-11-20 contracts', '12 2026-11-20 notices',
+            '16 2026-11-19 contracts', '16 2026-11-19 notices', '16 2026-11-20 contracts', '16 2026-11-20 notices',
+        ], $pushed);
 
         $this->command('eis:import', ['--until' => '20.11.2026'])->assertFailed();
     }
@@ -258,7 +269,8 @@ class EisImportTest extends TestCase
             ->assertSee('ЕИС недоступен: сбой');
 
         $this->actingAs($admin)->post('/settings/eis/import')->assertRedirect('/settings/eis');
-        Queue::assertPushed(ImportEisDay::class, 30);
+        // 30 дней: контракты и закупки.
+        Queue::assertPushed(ImportEisDay::class, 60);
         Queue::assertPushed(ImportEisDay::class, fn (ImportEisDay $job): bool => $job->date === '2026-11-22');
 
         $this->actingAs(User::factory()->create())->post('/settings/eis/import')->assertForbidden();
@@ -276,22 +288,6 @@ class EisImportTest extends TestCase
         $this->assertSame('41 5 * * *', $events[0]->expression);
     }
 
-    /**
-     * @param  array<string, string>  $files
-     */
-    private function fakeEis(array $files): void
-    {
-        Http::fake([
-            'https://archive.example.test/*' => Http::response($this->zip($files)),
-            self::URL => Http::response(
-                '<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body>'
-                .'<ns2:getDocsByOrgRegionResponse xmlns:ns2="http://zakupki.gov.ru/fz44/get-docs-ip/ws">'
-                .'<dataInfo><archiveUrl>https://archive.example.test/1.zip</archiveUrl></dataInfo>'
-                .'</ns2:getDocsByOrgRegionResponse></soap:Body></soap:Envelope>',
-            ),
-        ]);
-    }
-
     private function contract(string $regNum, string $subject, string $price, string $okpd2, string $inn): string
     {
         return strtr(ContractXmlParserTest::xml(), [
@@ -302,23 +298,5 @@ class EisImportTest extends TestCase
             '43.21.10.290' => $okpd2,
             '1215000001' => $inn,
         ]);
-    }
-
-    /**
-     * @param  array<string, string>  $files
-     */
-    private function zip(array $files): string
-    {
-        $path = (string) tempnam(sys_get_temp_dir(), 'zip');
-        $zip = new ZipArchive;
-        $zip->open($path, ZipArchive::OVERWRITE);
-        foreach ($files as $name => $content) {
-            $zip->addFromString($name, $content);
-        }
-        $zip->close();
-        $bytes = (string) file_get_contents($path);
-        unlink($path);
-
-        return $bytes;
     }
 }

@@ -21,5 +21,9 @@ Schedule::command('normatives:sync --if-stale=7')->dailyAt('03:17')->withoutOver
 // Контракты старше 30 дней без сделки, КП и просчёта — из ленты (решение 28.11.2026).
 Schedule::command('contracts:prune-stale')->dailyAt('05:23')->withoutOverlapping();
 
-// Сбор контрактов из ЕИС за последние 3 дня: ЕИС публикует с задержкой, повтор не дублирует.
+// Закупки по увлажнению: через 30 дней после срока подачи заявок — из списка (решение 30.11.2026).
+Schedule::command('notices:prune-stale')->dailyAt('05:27')->withoutOverlapping();
+
+// Сбор контрактов и извещений о закупках из ЕИС за последние 3 дня: ЕИС публикует
+// с задержкой, повтор не дублирует.
 Schedule::command('eis:import --days=3')->dailyAt('05:41')->withoutOverlapping(30);

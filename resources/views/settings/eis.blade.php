@@ -31,7 +31,7 @@
 
     <div class="card">
         <h2>Сбор контрактов</h2>
-        <p class="muted">Каждое утро сервер забирает из реестра контрактов 44-ФЗ новые контракты по включённым регионам за последние 3 дня и оставляет наши: электромонтаж, слаботочку, пожарку и генподряд. Они появляются в «Тендерах».</p>
+        <p class="muted">Каждое утро сервер забирает из реестра контрактов 44-ФЗ новые контракты по включённым регионам за последние 3 дня и оставляет наши: электромонтаж, слаботочку, пожарку и генподряд. Они появляются в «Тендерах». Ещё собираются новые закупки по увлажнению воздуха по всей России — «Тендеры → Увлажнение → Закупки».</p>
         <form method="post" action="{{ route('settings.eis.import') }}">
             @csrf
             <button type="submit" class="secondary">Загрузить за {{ $backfillDays }} дней</button>
@@ -43,7 +43,7 @@
                     @foreach ($importLog as $row)
                         <tr>
                             <td>{{ \Illuminate\Support\Carbon::parse($row['date'])->format('d.m') }}</td>
-                            <td>{{ $regionNames[$row['region']] ?? $row['region'] }}</td>
+                            <td>{{ $regionNames[$row['region']] ?? $row['region'] }}@if ($row['source'] === \App\Enums\EisSource::Notices->value) <span class="muted">· закупки</span>@endif</td>
                             @if ($row['error'])
                                 <td colspan="2" class="error">{{ $row['error'] }}</td>
                             @else

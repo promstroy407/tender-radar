@@ -14,6 +14,7 @@ use App\Http\Controllers\KpTemplateController;
 use App\Http\Controllers\MaterialsController;
 use App\Http\Controllers\OfferController;
 use App\Http\Controllers\PriceController;
+use App\Http\Controllers\PurchaseNoticeController;
 use App\Http\Controllers\SearchSettingsController;
 use App\Http\Controllers\TelegramSettingsController;
 use App\Http\Controllers\TelegramWebhookController;
@@ -22,6 +23,7 @@ use App\Http\Middleware\VerifyTelegramWebhookSecret;
 use App\Models\Deal;
 use App\Models\Estimate;
 use App\Models\Offer;
+use App\Models\PurchaseNotice;
 use App\Models\Setting;
 use Illuminate\Support\Facades\Route;
 
@@ -38,6 +40,11 @@ Route::middleware('auth')->group(function (): void {
     Route::get('tenders/{contract}', [TenderController::class, 'show'])
         ->can('view', 'contract')
         ->name('tenders.show');
+
+    // Закупки по увлажнению: победителя ещё нет, заявки принимаются.
+    Route::get('purchases', [PurchaseNoticeController::class, 'index'])
+        ->middleware('can:viewAny,'.PurchaseNotice::class)
+        ->name('purchases');
 
     Route::prefix('tenders/{contract}')->name('offers.')
         ->middleware(['can:view,contract', 'can:create,'.Offer::class])

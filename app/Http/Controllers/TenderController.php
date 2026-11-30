@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Data\PurchaseNoticeSearch;
 use App\Enums\ContractFilter;
 use App\Enums\HumidificationType;
+use App\Enums\NoticeStatus;
 use App\Http\Requests\ContractIndexRequest;
 use App\Models\Contract;
 use App\Models\Region;
@@ -17,9 +19,11 @@ use App\Services\KpTemplateService;
 use App\Services\MessengerLinkBuilder;
 use App\Services\MoneyFormatter;
 use App\Services\OfferSender;
+use App\Services\PurchaseNoticeService;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 
 /**
  * Экраны «Тендеры» (лента новых победителей) и «Карточка тендера».
@@ -38,6 +42,7 @@ class TenderController extends Controller
         private readonly MoneyFormatter $money,
         private readonly EstimateCalculator $calculator,
         private readonly ContractDocumentsService $documents,
+        private readonly PurchaseNoticeService $notices,
     ) {}
 
     public function index(ContractIndexRequest $request): View
@@ -58,6 +63,10 @@ class TenderController extends Controller
             'regions' => Region::query()->where(fn (Builder $q): Builder => $q->where('is_enabled', true)->orWhereHas('contracts'))->orderBy('name')->get(),
             'humidificationType' => $search->humidificationType,
             'humidificationTypes' => HumidificationType::cases(),
+            // Открытые закупки по увлажнению — на переключателе «Победители | Закупки».
+            'openNotices' => $search->filter === ContractFilter::Humidification
+                ? $this->notices->counts(new PurchaseNoticeSearch, Carbon::now())[NoticeStatus::Open->value]
+                : 0,
             'region' => $search->regionCodes[0] ?? null,
             'loadedFrom' => $search->loadedFrom?->toDateString(),
             'loadedTo' => $search->loadedTo?->toDateString(),

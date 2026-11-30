@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Eis;
 
 use App\Data\Eis\ParsedContract;
+use App\Data\Eis\ParsedProduct;
 
 /**
  * Закупка про увлажнение воздуха: увлажнители, пароувлажнители, адиабатические
@@ -19,11 +20,17 @@ class HumidificationClassifier
 
     public function matches(ParsedContract $contract): bool
     {
-        $texts = [mb_strtolower($contract->subject)];
-        foreach ($contract->products as $product) {
-            $texts[] = mb_strtolower($product->name);
-        }
-        $text = implode("\n", $texts);
+        return $this->matchesText($contract->subject, array_map(fn (ParsedProduct $product): string => $product->name, $contract->products));
+    }
+
+    /**
+     * Предмет закупки и наименования позиций (контракта или извещения).
+     *
+     * @param  list<string>  $names
+     */
+    public function matchesText(string $subject, array $names): bool
+    {
+        $text = mb_strtolower(implode("\n", [$subject, ...$names]));
 
         return preg_match(self::OURS, $text) === 1 && preg_match(self::NOT_OURS, $text) !== 1;
     }

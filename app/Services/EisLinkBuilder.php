@@ -25,4 +25,12 @@ class EisLinkBuilder
             'searchString' => $registryNumber,
         ]);
     }
+
+    /** Закупка (извещение) 44-ФЗ в ЕИС — поиском по номеру: адрес карточки зависит от способа. */
+    public function noticeUrl(string $purchaseNumber): string
+    {
+        return self::BASE.'/order/extendedsearch/results.html?'.http_build_query([
+            'searchString' => $purchaseNumber,
+        ]);
+    }
 }

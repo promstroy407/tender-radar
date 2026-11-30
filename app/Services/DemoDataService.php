@@ -6,6 +6,7 @@ namespace App\Services;
 
 use App\Models\Company;
 use App\Models\Contract;
+use App\Models\PurchaseNotice;
 use Database\Seeders\DemoSeeder;
 use Illuminate\Contracts\Console\Kernel;
 use Illuminate\Database\ConnectionInterface;
@@ -17,6 +18,8 @@ use Illuminate\Database\ConnectionInterface;
 class DemoDataService
 {
     private const NUMBER_PREFIX = 'DEMO-';
+
+    public const NOTICE_PREFIX = 'DEMO-N';
 
     private const INN_PREFIX = '000000000';
 
@@ -40,6 +43,7 @@ class DemoDataService
         $this->db->transaction(function (): void {
             // КП по демо-контрактам удаляются каскадом.
             Contract::query()->where('registry_number', 'like', self::NUMBER_PREFIX.'%')->delete();
+            PurchaseNotice::query()->where('purchase_number', 'like', self::NOTICE_PREFIX.'%')->delete();
             Company::query()
                 ->where('inn', 'like', self::INN_PREFIX.'%')
                 ->whereDoesntHave('contracts')

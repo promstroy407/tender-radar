@@ -7,7 +7,6 @@ namespace App\Services;
 use App\Data\ContractSearch;
 use App\Enums\ContractFilter;
 use App\Enums\ContractKind;
-use App\Enums\HumidificationType;
 use App\Models\Contract;
 use App\Models\User;
 use Carbon\CarbonInterface;
@@ -17,6 +16,10 @@ use Illuminate\Support\Carbon;
 
 class ContractService
 {
+    public function __construct(
+        private readonly HumidificationTypeQuery $humidificationTypes,
+    ) {}
+
     /**
      * Список контрактов для главного экрана: новые сверху, горячие — с фильтром «Горячие».
      * Для пользователя ещё не открытые им — выше открытых.
@@ -99,46 +102,6 @@ class ContractService
     }
 
     /**
-     * Тип закупки по увлажнению — по словам предмета, как HumidificationType::detect():
-     * обслуживание раньше монтажа, поставка — всё остальное.
-     *
-     * @param  Builder<Contract>  $query
-     */
-    private function whereHumidificationType(Builder $query, HumidificationType $type): void
-    {
-        $service = HumidificationType::SERVICE_WORDS;
-        $install = HumidificationType::INSTALL_WORDS;
-
-        if ($type === HumidificationType::Service) {
-            $query->where(function (Builder $any) use ($service): void {
-                foreach ($service as $word) {
-                    $any->orWhere('subject', 'ilike', '%'.$word.'%');
-                }
-            });
-
-            return;
-        }
-
-        foreach ($service as $word) {
-            $query->where('subject', 'not ilike', '%'.$word.'%');
-        }
-
-        if ($type === HumidificationType::Install) {
-            $query->where(function (Builder $any) use ($install): void {
-                foreach ($install as $word) {
-                    $any->orWhere('subject', 'ilike', '%'.$word.'%');
-                }
-            });
-
-            return;
-        }
-
-        foreach ($install as $word) {
-            $query->where('subject', 'not ilike', '%'.$word.'%');
-        }
-    }
-
-    /**
      * @return Builder<Contract>
      */
     private function query(ContractSearch $search): Builder
@@ -157,7 +120,7 @@ class ContractService
 
         if ($search->humidificationType !== null) {
             $query->where('kind', ContractKind::Humidification);
-            $this->whereHumidificationType($query, $search->humidificationType);
+            $this->humidificationTypes->apply($query, $search->humidificationType);
         }
 
         if ($search->minAmountKopecks !== null) {

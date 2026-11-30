@@ -164,7 +164,7 @@ class ContractXmlParser
         return mb_substr($value, 0, 32);
     }
 
-    private function email(?string $value): ?string
+    public function email(?string $value): ?string
     {
         if ($value === null) {
             return null;
