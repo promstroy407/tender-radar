@@ -10,7 +10,7 @@ namespace Database\Seeders;
  */
 final class RussianRegions
 {
-    /** @var array<string, string> */
+    /** @var array<int|string, string> коды 10–92 PHP хранит числами — приводить к строке */
     public const ALL = [
         '01' => 'Республика Адыгея', '02' => 'Республика Башкортостан', '03' => 'Республика Бурятия',
         '04' => 'Республика Алтай', '05' => 'Республика Дагестан', '06' => 'Республика Ингушетия',
