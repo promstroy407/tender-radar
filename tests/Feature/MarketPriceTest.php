@@ -158,7 +158,7 @@ class MarketPriceTest extends TestCase
         $this->actingAs(User::factory()->admin()->create())->get('/prices')
             ->assertOk()
             ->assertSee('рынок ≈ 3000 ₽/шт')
-            ->assertSee('Максимальная цена записывается в вашу')
+            ->assertSee('Считается большее из нормы ГЭСН и максимальной рыночной')
             ->assertSee('https://a.example.test/price')
             ->assertSee('проверено 25.11.2026');
     }
