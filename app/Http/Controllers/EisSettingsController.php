@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Enums\SettingKey;
+use App\Http\Requests\EisProbeRequest;
 use App\Http\Requests\EisSettingsRequest;
 use App\Jobs\RunEisProbe;
 use App\Models\Region;
@@ -51,9 +52,9 @@ class EisSettingsController extends Controller
         return redirect()->route('settings.eis')->with('status', 'Настройки сохранены.');
     }
 
-    public function probe(): RedirectResponse
+    public function probe(EisProbeRequest $request): RedirectResponse
     {
-        $this->bus->dispatch(new RunEisProbe);
+        $this->bus->dispatch(new RunEisProbe(...$request->probeParameters()));
 
         return redirect()->route('settings.eis')
             ->with('status', 'Проверка запущена. Обновите страницу через 1–2 минуты.');

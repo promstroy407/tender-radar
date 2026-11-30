@@ -20,8 +20,20 @@ class RunEisProbe implements ShouldBeUnique, ShouldQueue
 
     public int $tries = 1;
 
+    /**
+     * По умолчанию — реестр контрактов Марий Эл; для новых типов документов (извещения
+     * о закупках, 223-ФЗ) — свои регион, подсистема, тип и закон.
+     */
+    public function __construct(
+        public readonly string $region = '12',
+        public readonly string $subsystem = 'RGK',
+        public readonly ?string $documentType = null,
+        public readonly string $law = '44',
+        public readonly ?string $date = null,
+    ) {}
+
     public function handle(EisProbe $probe): void
     {
-        $probe->run();
+        $probe->run($this->region, $this->date, $this->subsystem, $this->documentType, $this->law);
     }
 }

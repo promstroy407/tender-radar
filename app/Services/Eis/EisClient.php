@@ -37,12 +37,13 @@ class EisClient
      *
      * @return list<string>
      */
-    public function docsByOrgRegion(string $orgRegion, string $subsystemType, string $documentType, string $exactDate): array
+    public function docsByOrgRegion(string $orgRegion, string $subsystemType, string $documentType, string $exactDate, string $law = '44'): array
     {
+        // Тип документа: documentType44 или documentType223 — по закону.
         $xml = $this->envelope('getDocsByOrgRegionRequest', [
             'orgRegion' => $orgRegion,
             'subsystemType' => $subsystemType,
-            'documentType44' => $documentType,
+            $law === '223' ? 'documentType223' : 'documentType44' => $documentType,
         ], $exactDate);
 
         return $this->archiveUrls($this->post($xml));

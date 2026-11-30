@@ -34,13 +34,14 @@ class EisProbe
     /**
      * @return array<string, mixed>
      */
-    public function run(string $region = '12', ?string $date = null, string $subsystem = 'RGK', ?string $documentType = null): array
+    public function run(string $region = '12', ?string $date = null, string $subsystem = 'RGK', ?string $documentType = null, string $law = '44'): array
     {
         $report = [
             'started_at' => Carbon::now()->toDateTimeString(),
             'region' => $region,
             'date' => $date ??= $this->lastWorkingDay()->toDateString(),
             'subsystem' => $subsystem,
+            'law' => $law,
         ];
 
         try {
@@ -56,7 +57,7 @@ class EisProbe
                 throw new EisException('В схеме не найден тип документа для контрактов.');
             }
 
-            $urls = $this->client->docsByOrgRegion($region, $subsystem, $documentType, $date);
+            $urls = $this->client->docsByOrgRegion($region, $subsystem, $documentType, $date, $law);
             $report['archives'] = count($urls);
 
             if ($urls !== []) {

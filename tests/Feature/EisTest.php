@@ -189,7 +189,29 @@ class EisTest extends TestCase
             ->post('/settings/eis/probe')
             ->assertRedirect('/settings/eis');
 
-        Queue::assertPushed(RunEisProbe::class);
+        Queue::assertPushed(RunEisProbe::class, fn (RunEisProbe $job): bool => $job->region === '12' && $job->subsystem === 'RGK' && $job->law === '44');
+
+        // Пробный запрос других документов: извещения о закупках, 223-ФЗ.
+        $this->actingAs(User::factory()->admin()->create())
+            ->post('/settings/eis/probe', ['region' => '77', 'law' => '223', 'subsystem' => 'RI223', 'document_type' => 'purchaseNotice', 'date' => '2026-11-27'])
+            ->assertRedirect('/settings/eis');
+        Queue::assertPushed(RunEisProbe::class, fn (RunEisProbe $job): bool => $job->region === '77' && $job->law === '223'
+            && $job->subsystem === 'RI223' && $job->documentType === 'purchaseNotice' && $job->date === '2026-11-27');
+
+        $this->actingAs(User::factory()->admin()->create())
+            ->post('/settings/eis/probe', ['subsystem' => 'ri; drop', 'law' => '99'])
+            ->assertSessionHasErrors(['subsystem', 'law']);
+        $this->actingAs(User::factory()->create())->post('/settings/eis/probe')->assertForbidden();
+    }
+
+    public function test_probe_for_223_asks_document_type_223(): void
+    {
+        $this->settings()->put(SettingKey::EisToken, 'eis-token-1234567890-abcdef');
+        Http::fake(['*' => Http::response('<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/"><soap:Body><ns2:getDocsByOrgRegionResponse xmlns:ns2="http://zakupki.gov.ru/fz44/get-docs-ip/ws"/></soap:Body></soap:Envelope>')]);
+
+        $this->client()->docsByOrgRegion('77', 'RI223', 'purchaseNotice', '2026-11-27', '223');
+
+        Http::assertSent(fn (Request $request): bool => str_contains($request->body(), '<documentType223>purchaseNotice</documentType223>'));
     }
 
     private function client(): EisClient

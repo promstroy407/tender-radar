@@ -62,15 +62,28 @@
     <div class="card">
         <h2>Проверка доступа</h2>
         <p class="muted">Сервер запросит у ЕИС схему сервиса и реестр контрактов Марий Эл за последний рабочий день.</p>
-        <form method="post" action="{{ route('settings.eis.probe') }}">
+        <form method="post" action="{{ route('settings.eis.probe') }}" style="display:flex;flex-direction:column;gap:8px">
             @csrf
+            <details @if ($errors->hasAny(['region', 'subsystem', 'document_type', 'law', 'date'])) open @endif>
+                <summary>Параметры проверки (для настройки сбора новых типов документов)</summary>
+                <div class="row">
+                    <label>Регион <input type="text" name="region" value="{{ old('region', '12') }}" maxlength="2" style="width:56px"></label>
+                    <label>Закон <select name="law"><option value="44">44-ФЗ</option><option value="223" @selected(old('law') === '223')>223-ФЗ</option></select></label>
+                    <label>Подсистема <input type="text" name="subsystem" value="{{ old('subsystem', 'RGK') }}" maxlength="12" style="width:90px"></label>
+                    <label>Тип документа <input type="text" name="document_type" value="{{ old('document_type') }}" maxlength="60" placeholder="contract"></label>
+                    <label>Дата <input type="date" name="date" value="{{ old('date') }}"></label>
+                </div>
+                @foreach (['region', 'subsystem', 'document_type', 'law', 'date'] as $field)
+                    @error($field) <p class="error">{{ $message }}</p> @enderror
+                @endforeach
+            </details>
             <button type="submit" class="secondary">Проверить доступ к ЕИС</button>
         </form>
 
         @if ($report)
             <p class="muted">Последняя проверка: {{ $report['finished_at'] ?? '—' }}</p>
             @if ($report['ok'] ?? false)
-                <div class="flash ok">Доступ есть. Тип документа: {{ $report['document_type'] ?? '—' }}. Архивов: {{ $report['archives'] ?? 0 }}.</div>
+                <div class="flash ok">Доступ есть. {{ $report['law'] ?? '44' }}-ФЗ, регион {{ $report['region'] ?? '—' }}, {{ $report['date'] ?? '' }}, подсистема {{ $report['subsystem'] ?? '—' }}, тип документа: {{ $report['document_type'] ?? '—' }}. Архивов: {{ $report['archives'] ?? 0 }}.</div>
             @else
                 <div class="flash err">{{ $report['error'] ?? 'Ошибка' }}</div>
             @endif
