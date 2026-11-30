@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Data\ContractSearch;
 use App\Enums\ContractFilter;
 use App\Enums\ContractKind;
+use App\Enums\HumidificationType;
 use App\Models\Contract;
 use App\Models\User;
 use Carbon\CarbonInterface;
@@ -93,7 +94,48 @@ class ContractService
     {
         $region = $contract->region;
 
-        return $region->is_enabled && $contract->amount_kopecks >= $region->min_amount_kopecks;
+        return $contract->kind === ContractKind::Humidification
+            || ($region->is_enabled && $contract->amount_kopecks >= $region->min_amount_kopecks);
+    }
+
+    /**
+     * Тип закупки по увлажнению — по словам предмета, как HumidificationType::detect():
+     * обслуживание раньше монтажа, поставка — всё остальное.
+     *
+     * @param  Builder<Contract>  $query
+     */
+    private function whereHumidificationType(Builder $query, HumidificationType $type): void
+    {
+        $service = HumidificationType::SERVICE_WORDS;
+        $install = HumidificationType::INSTALL_WORDS;
+
+        if ($type === HumidificationType::Service) {
+            $query->where(function (Builder $any) use ($service): void {
+                foreach ($service as $word) {
+                    $any->orWhere('subject', 'ilike', '%'.$word.'%');
+                }
+            });
+
+            return;
+        }
+
+        foreach ($service as $word) {
+            $query->where('subject', 'not ilike', '%'.$word.'%');
+        }
+
+        if ($type === HumidificationType::Install) {
+            $query->where(function (Builder $any) use ($install): void {
+                foreach ($install as $word) {
+                    $any->orWhere('subject', 'ilike', '%'.$word.'%');
+                }
+            });
+
+            return;
+        }
+
+        foreach ($install as $word) {
+            $query->where('subject', 'not ilike', '%'.$word.'%');
+        }
     }
 
     /**
@@ -102,15 +144,21 @@ class ContractService
     private function query(ContractSearch $search): Builder
     {
         $query = Contract::query()
-            ->whereHas('region', function (Builder $region) use ($search): void {
-                $region->where('is_enabled', true)
+            ->where(fn (Builder $scope): Builder => $scope
+                // Увлажнение — из любого региона и на любую сумму (поставки бывают по 5 тыс. ₽).
+                ->where('kind', ContractKind::Humidification)
+                ->orWhereHas('region', fn (Builder $region): Builder => $region->where('is_enabled', true)
                     // Порог суммы задаётся для региона в «Настройках».
-                    ->whereColumn('contracts.amount_kopecks', '>=', 'regions.min_amount_kopecks');
+                    ->whereColumn('contracts.amount_kopecks', '>=', 'regions.min_amount_kopecks')));
 
-                if ($search->regionCodes !== []) {
-                    $region->whereIn('code', $search->regionCodes);
-                }
-            });
+        if ($search->regionCodes !== []) {
+            $query->whereIn('region_code', $search->regionCodes);
+        }
+
+        if ($search->humidificationType !== null) {
+            $query->where('kind', ContractKind::Humidification);
+            $this->whereHumidificationType($query, $search->humidificationType);
+        }
 
         if ($search->minAmountKopecks !== null) {
             $query->where('amount_kopecks', '>=', $search->minAmountKopecks);
@@ -143,6 +191,7 @@ class ContractService
             ContractFilter::Hot => $query->hot(),
             ContractFilter::Profile => $query->where('kind', ContractKind::Profile),
             ContractFilter::General => $query->where('kind', ContractKind::General),
+            ContractFilter::Humidification => $query->where('kind', ContractKind::Humidification),
         };
 
         return $query;

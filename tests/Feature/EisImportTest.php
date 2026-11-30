@@ -168,6 +168,49 @@ class EisImportTest extends TestCase
         $this->assertSame('23 5 * * *', $events[0]->expression);
     }
 
+    public function test_humidification_is_collected_in_every_region_electrics_only_in_working_ones(): void
+    {
+        $this->app->make(SettingsService::class)->put(SettingKey::EisToken, self::TOKEN);
+        Region::factory()->create(['code' => '59', 'name' => 'Пермский край', 'is_enabled' => false]);
+        $this->fakeEis([
+            'contract_1.xml' => $this->contract('4001', 'Поставка увлажнителей воздуха', '45000.00', '28.25.12.190', '5900000001'),
+            'contract_2.xml' => $this->contract('4002', 'Выполнение работ по замене электропроводки', '2500000.50', '43.21.10.290', '5900000002'),
+        ]);
+
+        $this->command('eis:import', ['--days' => 1, '--until' => '2026-11-20', '--region' => ['59']])->assertSuccessful();
+
+        $this->assertSame(['4001'], Contract::query()->pluck('registry_number')->all());
+        $contract = Contract::query()->sole();
+        $this->assertSame(ContractKind::Humidification, $contract->kind);
+        $this->assertSame('59', $contract->region_code);
+
+        // В ленте — несмотря на выключенный регион и сумму ниже порога.
+        $this->actingAs(User::factory()->admin()->create())->get('/?filter=humidification')
+            ->assertOk()
+            ->assertSee('Поставка увлажнителей воздуха')
+            ->assertSee('УВЛАЖНЕНИЕ · ПОСТАВКА');
+        $this->actingAs(User::factory()->admin()->create())->get('/?filter=humidification&hum=service')
+            ->assertOk()
+            ->assertDontSee('Поставка увлажнителей воздуха');
+    }
+
+    public function test_planner_queues_every_region(): void
+    {
+        Queue::fake();
+        Region::factory()->create(['code' => '59', 'is_enabled' => false]);
+
+        $this->command('eis:import', ['--days' => 1, '--until' => '2026-11-20'])->assertSuccessful();
+
+        $regions = [];
+        Queue::assertPushed(ImportEisDay::class, function (ImportEisDay $job) use (&$regions): bool {
+            $regions[] = $job->regionCode;
+
+            return true;
+        });
+        sort($regions);
+        $this->assertSame(['12', '59'], $regions);
+    }
+
     public function test_missing_token_is_logged(): void
     {
         Http::fake();
@@ -184,7 +227,6 @@ class EisImportTest extends TestCase
     {
         Queue::fake();
         Region::factory()->create(['code' => '16']);
-        Region::factory()->create(['code' => '21', 'is_enabled' => false]);
 
         $this->command('eis:import', ['--days' => 2, '--until' => '2026-11-20'])
             ->expectsOutputToContain('Поставлено заданий: 4')

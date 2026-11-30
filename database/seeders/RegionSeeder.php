@@ -8,8 +8,10 @@ use App\Models\Region;
 use Illuminate\Database\Seeder;
 
 /**
- * Рабочие регионы. Порог по умолчанию — 1 000 000 ₽ (в копейках).
- * Сидер идемпотентный: повторный запуск не сбрасывает настройки.
+ * Регионы. Рабочие (электромонтаж) — пять, включены; остальные субъекты России —
+ * выключены, по ним собирается только увлажнение воздуха (решение 30.11.2026).
+ * Порог по умолчанию — 1 000 000 ₽ (в копейках). Сидер идемпотентный:
+ * повторный запуск не сбрасывает настройки.
  */
 class RegionSeeder extends Seeder
 {
@@ -25,10 +27,10 @@ class RegionSeeder extends Seeder
             '21' => 'Чувашская Республика',
         ];
 
-        foreach ($regions as $code => $name) {
+        foreach (RussianRegions::ALL as $code => $name) {
             Region::query()->firstOrCreate(
                 ['code' => (string) $code],
-                ['name' => $name, 'is_enabled' => true, 'min_amount_kopecks' => self::MIN_AMOUNT_KOPECKS],
+                ['name' => $name, 'is_enabled' => isset($regions[$code]), 'min_amount_kopecks' => self::MIN_AMOUNT_KOPECKS],
             );
         }
     }

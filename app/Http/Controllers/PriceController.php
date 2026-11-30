@@ -49,7 +49,8 @@ class PriceController extends Controller
     public function index(): View
     {
         $items = PriceItem::query()->orderBy('id')->get();
-        $regions = Region::query()->orderBy('name')->get();
+        // Только рабочие регионы: по остальным собирается лишь увлажнение.
+        $regions = Region::query()->where('is_enabled', true)->orderBy('name')->get();
 
         // Нормативная цена каждой позиции по каждому региону (ГЭСН × ставка труда + НР + СП).
         $normative = [];

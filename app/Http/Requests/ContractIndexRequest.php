@@ -6,6 +6,7 @@ namespace App\Http\Requests;
 
 use App\Data\ContractSearch;
 use App\Enums\ContractFilter;
+use App\Enums\HumidificationType;
 use App\Models\Contract;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
@@ -28,6 +29,7 @@ class ContractIndexRequest extends FormRequest
             'unseen' => ['sometimes', 'boolean'],
             'docs' => ['sometimes', 'boolean'],
             'region' => ['sometimes', 'nullable', 'string', 'size:2', Rule::exists('regions', 'code')],
+            'hum' => ['sometimes', 'nullable', Rule::enum(HumidificationType::class)],
             'from' => ['sometimes', 'nullable', 'date_format:Y-m-d'],
             'to' => ['sometimes', 'nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'regions' => ['sometimes', 'array', 'max:100'],
@@ -55,7 +57,7 @@ class ContractIndexRequest extends FormRequest
                 $query[$toggle] = 1;
             }
         }
-        foreach (['region', 'from', 'to'] as $field) {
+        foreach (['hum', 'region', 'from', 'to'] as $field) {
             $value = $this->validated($field);
             if (is_string($value) && $value !== '') {
                 $query[$field] = $value;
@@ -89,6 +91,7 @@ class ContractIndexRequest extends FormRequest
             onlyWithDocuments: $this->boolean('docs'),
             loadedFrom: $this->day('from'),
             loadedTo: $this->day('to'),
+            humidificationType: $this->enum('hum', HumidificationType::class),
         );
     }
 

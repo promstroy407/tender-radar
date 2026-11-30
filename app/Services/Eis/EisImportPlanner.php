@@ -10,7 +10,8 @@ use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Support\Carbon;
 
 /**
- * Ставит в очередь сбор контрактов: по каждому включённому региону за каждый день.
+ * Ставит в очередь сбор контрактов: по каждому региону за каждый день. В рабочих
+ * регионах собирается всё наше, в остальных — только увлажнение воздуха.
  */
 class EisImportPlanner
 {
@@ -23,14 +24,14 @@ class EisImportPlanner
 
     /**
      * @param  Carbon  $until  последний день (включительно)
-     * @param  list<string>|null  $regionCodes  null — все включённые регионы
+     * @param  list<string>|null  $regionCodes  null — все регионы
      * @return int сколько заданий поставлено
      */
     public function plan(Carbon $until, int $days, ?array $regionCodes = null): int
     {
         $days = max(1, min($days, self::MAX_DAYS));
 
-        $query = Region::query()->where('is_enabled', true)->orderBy('code');
+        $query = Region::query()->orderBy('code');
         if ($regionCodes !== null) {
             $query->whereIn('code', $regionCodes);
         }

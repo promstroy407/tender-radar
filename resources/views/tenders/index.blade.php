@@ -16,8 +16,9 @@
     @php
         // Регион, даты загрузки и переключатели сохраняются при смене фильтра.
         $scope = array_filter(['region' => $region, 'from' => $loadedFrom, 'to' => $loadedTo]);
+        $hum = $active === \App\Enums\ContractFilter::Humidification ? array_filter(['hum' => $humidificationType?->value]) : [];
         $toggles = array_filter(['docs' => $withDocs ? 1 : null, 'unseen' => $unseen ? 1 : null]) + $scope;
-        $kind = ($active->value === 'all' ? [] : ['filter' => $active->value]) + $scope;
+        $kind = ($active->value === 'all' ? [] : ['filter' => $active->value]) + $hum + $scope;
     @endphp
     <nav class="chips" aria-label="Фильтр">
         @foreach ($filters as $filter)
@@ -28,6 +29,14 @@
             </a>
         @endforeach
     </nav>
+    @if ($active === \App\Enums\ContractFilter::Humidification)
+        <nav class="chips toggles" aria-label="Увлажнение: что закупают">
+            <a class="chip {{ $humidificationType === null ? 'active' : '' }}" href="{{ route('home', ['filter' => 'humidification'] + $toggles) }}">Всё</a>
+            @foreach ($humidificationTypes as $type)
+                <a class="chip {{ $humidificationType === $type ? 'active' : '' }}" href="{{ route('home', ['filter' => 'humidification', 'hum' => $type->value] + $toggles) }}">{{ $type->label() }}</a>
+            @endforeach
+        </nav>
+    @endif
     <nav class="chips toggles" aria-label="Дополнительно">
         <a class="chip {{ $withDocs ? 'active' : '' }}" href="{{ route('home', $kind + array_filter(['docs' => $withDocs ? null : 1, 'unseen' => $unseen ? 1 : null])) }}" @if ($withDocs) aria-pressed="true" @endif>С проектом или сметой</a>
         <a class="chip {{ $unseen ? 'active' : '' }}" href="{{ route('home', $kind + array_filter(['docs' => $withDocs ? 1 : null, 'unseen' => $unseen ? null : 1])) }}" @if ($unseen) aria-pressed="true" @endif>Непросмотренные</a>
@@ -36,6 +45,7 @@
         <summary>Регион и дата загрузки@if ($scope !== []) <span class="n">· выбрано</span>@endif</summary>
         <form method="get" action="{{ route('home') }}">
             @if ($active->value !== 'all') <input type="hidden" name="filter" value="{{ $active->value }}"> @endif
+            @if ($hum !== []) <input type="hidden" name="hum" value="{{ $hum['hum'] }}"> @endif
             @if ($withDocs) <input type="hidden" name="docs" value="1"> @endif
             @if ($unseen) <input type="hidden" name="unseen" value="1"> @endif
             <label>Регион
@@ -74,6 +84,9 @@
                 @endif
                 @if ($contract->isHot())
                     <span class="badge hot">ГОРЯЧИЙ · СУБПОДРЯД СМП</span>
+                @endif
+                @if ($contract->kind === \App\Enums\ContractKind::Humidification)
+                    <span class="badge hot">УВЛАЖНЕНИЕ · {{ mb_strtoupper(\App\Enums\HumidificationType::detect($contract->subject)->label()) }}</span>
                 @endif
                 <span class="badge">{{ $contract->law->label() }}</span>
                 <span class="badge">{{ $contract->region->name }}</span>

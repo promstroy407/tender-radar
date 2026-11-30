@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Enums\ContractFilter;
+use App\Enums\HumidificationType;
 use App\Http\Requests\ContractIndexRequest;
 use App\Models\Contract;
 use App\Models\Region;
@@ -17,6 +18,7 @@ use App\Services\MessengerLinkBuilder;
 use App\Services\MoneyFormatter;
 use App\Services\OfferSender;
 use Illuminate\Contracts\View\View;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 
 /**
@@ -52,7 +54,10 @@ class TenderController extends Controller
             'active' => $search->filter,
             'unseen' => $search->onlyUnseen,
             'withDocs' => $search->onlyWithDocuments,
-            'regions' => Region::query()->where('is_enabled', true)->orderBy('name')->get(),
+            // Регионы, где есть тендеры: рабочие и те, где нашлось увлажнение.
+            'regions' => Region::query()->where(fn (Builder $q): Builder => $q->where('is_enabled', true)->orWhereHas('contracts'))->orderBy('name')->get(),
+            'humidificationType' => $search->humidificationType,
+            'humidificationTypes' => HumidificationType::cases(),
             'region' => $search->regionCodes[0] ?? null,
             'loadedFrom' => $search->loadedFrom?->toDateString(),
             'loadedTo' => $search->loadedTo?->toDateString(),

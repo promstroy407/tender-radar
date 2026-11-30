@@ -7,10 +7,12 @@ namespace App\Services\Eis;
 use App\Data\Eis\ContractClassification;
 use App\Data\Eis\EisImportResult;
 use App\Data\Eis\ParsedContract;
+use App\Enums\ContractKind;
 use App\Enums\ProcurementLaw;
 use App\Jobs\FetchContractDocuments;
 use App\Models\Company;
 use App\Models\Contract;
+use App\Models\Region;
 use App\Services\ContractService;
 use Illuminate\Contracts\Bus\Dispatcher;
 use Illuminate\Database\ConnectionInterface;
@@ -31,6 +33,7 @@ class EisImporter
         private readonly EisClient $client,
         private readonly ContractXmlParser $parser,
         private readonly ContractClassifier $classifier,
+        private readonly HumidificationClassifier $humidification,
         private readonly EisArchiveReader $archives,
         private readonly ConnectionInterface $db,
         private readonly Dispatcher $bus,
@@ -39,6 +42,9 @@ class EisImporter
     public function importDay(string $regionCode, Carbon $date): EisImportResult
     {
         $this->client->assertConfigured();
+
+        // Электромонтаж — только в рабочих регионах; увлажнение — по всей России.
+        $fullProfile = Region::query()->where('code', $regionCode)->value('is_enabled') === true;
 
         $urls = $this->client->docsByOrgRegion($regionCode, self::SUBSYSTEM, self::DOCUMENT_TYPE, $date->toDateString());
         $files = $parsed = $matched = $saved = 0;
@@ -52,7 +58,9 @@ class EisImporter
                 }
                 $parsed++;
 
-                $classification = $this->classifier->classify($contract);
+                $classification = $this->humidification->matches($contract)
+                    ? new ContractClassification(ContractKind::Humidification, [])
+                    : ($fullProfile ? $this->classifier->classify($contract) : null);
                 // ЕИС выкладывает и изменения по давним контрактам — берём только свежие.
                 $stale = $contract->signedAt->lt($date->copy()->startOfDay()->subDays(ContractService::FRESH_DAYS));
                 if ($classification === null || $contract->supplier === null || $stale) {

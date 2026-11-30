@@ -11,6 +11,7 @@ enum ContractFilter: string
     case Hot = 'hot';
     case Profile = 'profile';
     case General = 'general';
+    case Humidification = 'humidification';
 
     public function label(): string
     {
@@ -19,6 +20,7 @@ enum ContractFilter: string
             self::Hot => 'Горячие',
             self::Profile => 'Профильные',
             self::General => 'Генподряд',
+            self::Humidification => 'Увлажнение',
         };
     }
 }
