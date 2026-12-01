@@ -25,7 +25,7 @@ class PurchaseNoticeFactory extends Factory
             'version_number' => 1,
             'region_code' => Region::factory(),
             'placing_way' => 'Электронный аукцион',
-            'subject' => 'Поставка увлажнителей воздуха для учреждения № '.fake()->numberBetween(1, 999),
+            'subject' => 'Поставка системы увлажнения воздуха для учреждения № '.fake()->numberBetween(1, 999),
             'customer_name' => 'ГБУ «'.fake()->company().'»',
             'customer_inn' => fake()->numerify('##########'),
             'max_price_kopecks' => fake()->numberBetween(10_000, 5_000_000) * 100,

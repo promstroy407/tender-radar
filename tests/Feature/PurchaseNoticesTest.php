@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Enums\ContractKind;
 use App\Enums\EisSource;
 use App\Enums\ProcurementLaw;
 use App\Enums\SettingKey;
 use App\Jobs\ImportEisDay;
 use App\Models\Contract;
+use App\Models\Deal;
 use App\Models\PurchaseNotice;
 use App\Models\Region;
 use App\Models\User;
@@ -19,6 +21,7 @@ use App\Services\SettingsService;
 use App\Services\Sleeper;
 use Illuminate\Console\Scheduling\Event;
 use Illuminate\Console\Scheduling\Schedule;
+use Illuminate\Database\Migrations\Migration;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Carbon;
@@ -59,7 +62,7 @@ class PurchaseNoticesTest extends TestCase
     public function test_humidification_notices_of_every_type_are_collected_in_any_region(): void
     {
         $this->fakeEis([
-            'notice_1.xml' => $this->notice('0156300000126000001', 'Поставка увлажнителей воздуха для детской поликлиники'),
+            'notice_1.xml' => $this->notice('0156300000126000001', 'Поставка и монтаж системы увлажнения воздуха для детской поликлиники'),
             'notice_2.xml' => $this->notice('0156300000126000002', 'Поставка фанеры для мастерской', 'Фанера березовая'),
             'notice_3.xml' => $this->notice('0156300000126000003', 'Поставка увлажнителей кислорода медицинских'),
             'readme.txt' => 'не XML',
@@ -89,7 +92,7 @@ class PurchaseNoticesTest extends TestCase
         PurchaseNotice::factory()->create([
             'purchase_number' => '0156300000126000001', 'region_code' => '59', 'version_number' => 3, 'subject' => 'Редакция 3',
         ]);
-        $this->fakeEis(['notice_1.xml' => $this->notice('0156300000126000001', 'Поставка увлажнителей воздуха')]);
+        $this->fakeEis(['notice_1.xml' => $this->notice('0156300000126000001', 'Поставка пароувлажнителей')]);
 
         $this->runDay(EisSource::Notices);
 
@@ -99,7 +102,7 @@ class PurchaseNoticesTest extends TestCase
     public function test_purchases_page_lists_open_and_recently_closed_notices(): void
     {
         $region = Region::query()->findOrFail('59');
-        PurchaseNotice::factory()->create(['region_code' => $region->code, 'subject' => 'Поставка увлажнителей воздуха в школу', 'submission_ends_at' => '2026-12-05 10:00:00']);
+        PurchaseNotice::factory()->create(['region_code' => $region->code, 'subject' => 'Поставка форсуночной системы увлажнения в школу', 'submission_ends_at' => '2026-12-05 10:00:00']);
         PurchaseNotice::factory()->create(['region_code' => $region->code, 'subject' => 'Техническое обслуживание пароувлажнителей', 'submission_ends_at' => '2026-12-02 10:00:00']);
         $closed = PurchaseNotice::factory()->create(['region_code' => $region->code, 'subject' => 'Монтаж системы увлажнения воздуха', 'submission_ends_at' => '2026-11-25 10:00:00']);
         $contract = Contract::factory()->create(['region_code' => $region->code, 'notification_number' => $closed->purchase_number]);
@@ -108,7 +111,7 @@ class PurchaseNoticesTest extends TestCase
         $this->actingAs($admin)->get('/purchases')
             ->assertOk()
             // Ближайший срок подачи — сверху.
-            ->assertSeeInOrder(['Техническое обслуживание пароувлажнителей', 'Поставка увлажнителей воздуха в школу'])
+            ->assertSeeInOrder(['Техническое обслуживание пароувлажнителей', 'Поставка форсуночной системы увлажнения в школу'])
             ->assertSee('Идёт приём заявок <span class="n">2</span>', false)
             ->assertSee('УВЛАЖНЕНИЕ · ОБСЛУЖИВАНИЕ')
             ->assertSee('https://zakupki.gov.ru/epz/order/extendedsearch/results.html?searchString=', false)
@@ -122,7 +125,7 @@ class PurchaseNoticesTest extends TestCase
 
         $this->actingAs($admin)->get('/purchases?hum=supply&region=59')
             ->assertOk()
-            ->assertSee('Поставка увлажнителей воздуха в школу')
+            ->assertSee('Поставка форсуночной системы увлажнения в школу')
             ->assertDontSee('Техническое обслуживание пароувлажнителей');
 
         $this->actingAs($admin)->get('/purchases?status=old')->assertSessionHasErrors('status');
@@ -150,6 +153,25 @@ class PurchaseNoticesTest extends TestCase
         ));
         $this->assertCount(1, $events);
         $this->assertSame('27 5 * * *', $events[0]->expression);
+    }
+
+    public function test_first_collection_junk_is_removed_once(): void
+    {
+        $keep = PurchaseNotice::factory()->create(['region_code' => '59', 'subject' => 'Монтаж системы увлажнения воздуха в музее']);
+        PurchaseNotice::factory()->create(['region_code' => '59', 'subject' => 'Поставка медицинских изделий (Камера увлажнения воздуха для линии вдоха)']);
+        $gift = Contract::factory()->create(['region_code' => '59', 'kind' => ContractKind::Humidification, 'subject' => 'Поставка подарочной продукции']);
+        $inWork = Contract::factory()->create(['region_code' => '59', 'kind' => ContractKind::Humidification, 'subject' => 'Поставка товаров']);
+        Deal::factory()->tender()->create(['contract_id' => $inWork->id]);
+
+        $migration = require database_path('migrations/2026_12_01_000001_recheck_humidification.php');
+        $this->assertInstanceOf(Migration::class, $migration);
+        $this->assertTrue(method_exists($migration, 'up'));
+        $migration->up();
+
+        $this->assertSame([$keep->id], PurchaseNotice::query()->pluck('id')->all());
+        $this->assertNull(Contract::query()->find($gift->id));
+        // Со сделкой — остаётся, даже если не по профилю.
+        $this->assertNotNull(Contract::query()->find($inWork->id));
     }
 
     private function runDay(EisSource $source): void

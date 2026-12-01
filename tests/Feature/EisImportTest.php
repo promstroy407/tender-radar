@@ -177,7 +177,7 @@ class EisImportTest extends TestCase
         $this->app->make(SettingsService::class)->put(SettingKey::EisToken, self::TOKEN);
         Region::factory()->create(['code' => '59', 'name' => 'Пермский край', 'is_enabled' => false]);
         $this->fakeEis([
-            'contract_1.xml' => $this->contract('4001', 'Поставка увлажнителей воздуха', '45000.00', '28.25.12.190', '5900000001'),
+            'contract_1.xml' => $this->contract('4001', 'Поставка пароувлажнителей Condair', '45000.00', '28.25.12.190', '5900000001'),
             'contract_2.xml' => $this->contract('4002', 'Выполнение работ по замене электропроводки', '2500000.50', '43.21.10.290', '5900000002'),
         ]);
 
@@ -191,11 +191,11 @@ class EisImportTest extends TestCase
         // В ленте — несмотря на выключенный регион и сумму ниже порога.
         $this->actingAs(User::factory()->admin()->create())->get('/?filter=humidification')
             ->assertOk()
-            ->assertSee('Поставка увлажнителей воздуха')
+            ->assertSee('Поставка пароувлажнителей Condair')
             ->assertSee('УВЛАЖНЕНИЕ · ПОСТАВКА');
         $this->actingAs(User::factory()->admin()->create())->get('/?filter=humidification&hum=service')
             ->assertOk()
-            ->assertDontSee('Поставка увлажнителей воздуха');
+            ->assertDontSee('Поставка пароувлажнителей Condair');
     }
 
     public function test_planner_queues_every_region(): void
