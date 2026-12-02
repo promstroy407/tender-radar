@@ -107,7 +107,7 @@ systemctl enable --now tender-radar-deploy.timer
 
 echo "==> Ежедневная резервная копия базы (храним 14 дней)"
 cat > /etc/cron.d/tender-radar-backup <<CRON
-30 3 * * * ${DEPLOY_USER} cd ${APP_DIR} && docker compose exec -T db sh -c 'pg_dump -U "\$POSTGRES_USER" "\$POSTGRES_DB"' | gzip > /opt/backups/db-\$(date +\%F).sql.gz && find /opt/backups -name 'db-*.sql.gz' -mtime +14 -delete
+30 3 * * * ${DEPLOY_USER} ${APP_DIR}/scripts/server/backup.sh
 CRON
 
 echo "==> Фаервол: только SSH, HTTP, HTTPS"
