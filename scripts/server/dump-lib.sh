@@ -8,7 +8,9 @@ dump_db() {
     docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip
 }
 
-# Загруженные файлы (шаблон КП, сметы, документация тендеров) — tar.gz storage/app.
+# Файлы, которые не вернуть из ЕИС: шаблон КП, загруженный владельцем.
+# Документацию и сметы тендеров приложение скачает заново — владелец решил
+# 02.12.2026 их не копировать (1,4 ГБ при 4,4 ГБ свободных на Диске).
 dump_files() {
-    tar -C storage -czf - app
+    tar -C storage/app/private -czf - kp
 }
