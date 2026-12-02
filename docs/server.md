@@ -27,7 +27,8 @@ journalctl -u tender-radar-deploy.service -n 50
   `pg_dump` — работает так же; заменить можно повторным `setup.sh`.
 - Каждую ночь в 04:15 программа резерва ([promstroy407/rezerv](https://github.com/promstroy407/rezerv),
   `/opt/rezerv`) через `scripts/server/rezerv-dump.sh` отправляет на Яндекс Диск
-  владельца, в `Резерв/tender-radar/`, базу, `.env` и `storage/app` — зашифрованными
+  владельца, в `Приложения/Резерв/tender-radar/`, базу, `.env` и шаблон КП — зашифрованными
+  (документацию и сметы тендеров не копируем: приложение скачает их заново, решение 02.12.2026)
   единым паролем владельца. Оттуда копия скачивается на его компьютер.
   Установка (один раз, root, веб-консоль): `git clone https://github.com/promstroy407/rezerv /opt/rezerv`
   и `/opt/rezerv/install.sh`. Журнал: `journalctl -u rezerv -n 100`.
