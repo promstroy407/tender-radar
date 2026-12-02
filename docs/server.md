@@ -21,7 +21,18 @@ journalctl -u tender-radar-deploy.service -n 50
 
 ## Бэкапы
 
-Ежедневно в 3:30 `pg_dump` в `/opt/backups/db-ГГГГ-ММ-ДД.sql.gz`, хранятся 14 дней.
+- Ежедневно в 3:30 `scripts/server/backup.sh` (cron от `deploy`) кладёт базу в
+  `/opt/backups/db-ГГГГ-ММ-ДД.sql.gz`, хранятся 14 дней. На сервере, поставленном
+  до 02.12.2026, в `/etc/cron.d/tender-radar-backup` старая строка с тем же
+  `pg_dump` — работает так же; заменить можно повторным `setup.sh`.
+- Каждую ночь в 04:15 программа резерва ([promstroy407/rezerv](https://github.com/promstroy407/rezerv),
+  `/opt/rezerv`) через `scripts/server/rezerv-dump.sh` отправляет на Яндекс Диск
+  владельца, в `Резерв/tender-radar/`, базу, `.env` и `storage/app` — зашифрованными
+  единым паролем владельца. Оттуда копия скачивается на его компьютер.
+  Установка (один раз, root, веб-консоль): `git clone https://github.com/promstroy407/rezerv /opt/rezerv`
+  и `/opt/rezerv/install.sh`. Журнал: `journalctl -u rezerv -n 100`.
+- Восстановление на новом сервере — `Резерв/КАК РАЗВЕРНУТЬ.txt` на Диске.
+  `.env` берётся из копии: секреты страницы настроек зашифрованы его `APP_KEY`.
 
 ## Заявки с сайта es12.ru
 
