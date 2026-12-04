@@ -6,6 +6,8 @@ namespace Database\Seeders;
 
 use App\Enums\PriceSection;
 use App\Models\PriceItem;
+use App\Services\MoneyFormatter;
+use App\Services\OwnerMessages\OwnerMessageService;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Log;
 
@@ -14,16 +16,20 @@ use Illuminate\Support\Facades\Log;
  * поиска цен (2–4 открытых прайса, с адресами). Позиции, которой ещё нет в прайсе,
  * создаётся (с ключевыми словами из файла).
  *
- * Решение заказчика 26.11.2026: максимальная рыночная цена записывается в вашу цену,
- * если она выше («чтобы не работать в минус»). Делается это только при новой проверке
- * (дата в файле позже даты в базе): ручная правка цены держится до следующей проверки
- * этой позиции. Запускается при каждой выкладке (db:seed), повтор ничего не меняет.
+ * Решение заказчика 04.12.2026 (вместо правила 26.11): цена, вписанная вручную, главнее
+ * рынка. Максимальная рыночная цена записывается, только если цены нет или она сама была
+ * рыночной. Если ваша цена ниже рыночного максимума больше чем на 30 %, владельцу уходит
+ * подсказка в Telegram. Всё — только при новой проверке (дата в файле позже даты в базе).
+ * Запускается при каждой выкладке (db:seed), повтор ничего не меняет.
  */
 class MarketPriceSeeder extends Seeder
 {
     public const FILE = 'data/market_prices.json';
 
-    public function run(): void
+    /** Ваша цена ниже рыночного максимума больше чем на столько процентов — подсказка. */
+    public const HINT_BELOW_PERCENT = 30;
+
+    public function run(OwnerMessageService $messages, MoneyFormatter $money): void
     {
         $path = database_path(self::FILE);
         if (! is_file($path)) {
@@ -33,6 +39,7 @@ class MarketPriceSeeder extends Seeder
         $data = json_decode((string) file_get_contents($path), true);
         $entries = is_array($data) && is_array($data['items'] ?? null) ? $data['items'] : [];
 
+        $hints = [];
         foreach ($entries as $entry) {
             $parsed = is_array($entry) ? $this->parse($entry) : null;
             if ($parsed === null) {
@@ -51,13 +58,26 @@ class MarketPriceSeeder extends Seeder
 
             $item->fill(['market_sources' => $parsed['sources'], 'market_checked_at' => $parsed['checked_at']]);
             $max = $item->marketPriceKopecks();
-            if ($max !== null && ($item->work_price_kopecks === null || $item->work_price_kopecks < $max)) {
+            $manual = $item->work_price_kopecks !== null && ! $item->work_price_is_market;
+            if ($max !== null && ! $manual && ($item->work_price_kopecks === null || $item->work_price_kopecks < $max)) {
                 $item->work_price_kopecks = $max;
                 $item->work_price_is_market = true;
             }
+            if ($max !== null && $manual && $item->work_price_kopecks * 100 < $max * (100 - self::HINT_BELOW_PERCENT)) {
+                $hints[] = sprintf('• %s: ваша %s, рынок до %s за %s', $item->name,
+                    $money->format((int) $item->work_price_kopecks), $money->format($max), $item->unit);
+            }
             $item->save();
         }
+
+        if ($hints !== []) {
+            $messages->create(
+                "Рыночные цены: ваша цена заметно ниже рынка (больше чем на ".self::HINT_BELOW_PERCENT." %). Ничего не менял — решайте сами, правка в «Прайсе работ».\n".implode("\n", $hints),
+                null, null, null,
+            );
+        }
     }
+
 
     /**
      * @param  array<mixed>  $entry
