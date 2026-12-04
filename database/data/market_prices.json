@@ -1869,6 +1869,369 @@
                     "note": "Москва, год не указан, НДС не указан"
                 }
             ]
+        },
+        {
+            "name": "Установка розетки или выключателя",
+            "unit": "шт",
+            "section": "electric",
+            "keywords": "розетк, выключател",
+            "checked_at": "2026-12-05",
+            "sources": [
+                {
+                    "title": "HIRANK — электромонтаж в квартире",
+                    "url": "https://hirank.ru/uslugi-elektromontazhnika/elektromontazh-v-kvartire/",
+                    "price_kopecks": 75000,
+                    "note": "Москва и МО, 2026; «Установка розетки скрытой» и «Установка выключателя» 750 ₽/шт; НДС не указан"
+                },
+                {
+                    "title": "BLIXAR — электромонтаж квартир",
+                    "url": "https://blixar.ru/elektromontazh-kvartir",
+                    "price_kopecks": 59000,
+                    "note": "Москва и МО, прайс на 03.12.2026; установка механизма розетки в подрозетник; НДС не указан"
+                },
+                {
+                    "title": "gor-nn.ru — цены на электромонтаж",
+                    "url": "https://gor-nn.ru/prices.html",
+                    "price_kopecks": 57600,
+                    "note": "Нижний Новгород, 2026; розетка (скрытая проводка) 576 ₽/шт; НДС не указан"
+                },
+                {
+                    "title": "Дом-Электрик — прайс-лист 2026",
+                    "url": "https://dom-electric.ru/price",
+                    "price_kopecks": 41000,
+                    "note": "Москва, 2026; от; розетка скрытой установки / одноклавишный выключатель; НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Установка розетки с заземлением",
+            "unit": "шт",
+            "section": "electric",
+            "keywords": "розетк заземл",
+            "checked_at": "2026-12-05",
+            "sources": [
+                {
+                    "title": "Дом-Электрик — прайс-лист 2026",
+                    "url": "https://dom-electric.ru/price",
+                    "price_kopecks": 42000,
+                    "note": "Москва, 2026; от; розетка с заземляющим контактом; НДС не указан"
+                },
+                {
+                    "title": "mos-elektriki.ru — замена розеток, цены",
+                    "url": "https://mos-elektriki.ru/zamena_rozetok_cena/",
+                    "price_kopecks": 40000,
+                    "note": "Москва, 2025; накладная розетка с заземлением; НДС не указан"
+                },
+                {
+                    "title": "Городской электрик — цены",
+                    "url": "https://gorelektrik.ru/tseny/",
+                    "price_kopecks": 25000,
+                    "note": "Москва, 2026; от; НДС не указан"
+                },
+                {
+                    "title": "Импульс — услуги и цены",
+                    "url": "https://impuls-mos.ru/uslugi-ceny/",
+                    "price_kopecks": 25000,
+                    "note": "Москва и МО, год не указан; от; НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Установка однополюсного автомата",
+            "unit": "шт",
+            "section": "electric",
+            "keywords": "автомат выключ, выключател автомат, авт выкл, автоматическ выключ",
+            "checked_at": "2026-12-05",
+            "sources": [
+                {
+                    "title": "gor-nn.ru — цены на электромонтаж",
+                    "url": "https://gor-nn.ru/prices.html",
+                    "price_kopecks": 91200,
+                    "note": "Нижний Новгород, 2026; «Монтаж автомата 1Р»; НДС не указан"
+                },
+                {
+                    "title": "BLIXAR — сборка и монтаж электрощита",
+                    "url": "https://blixar.ru/elektroshchity",
+                    "price_kopecks": 71000,
+                    "note": "Москва и МО, прайс на 03.12.2026; автоматический выключатель однополюсный; НДС не указан"
+                },
+                {
+                    "title": "HIRANK — электромонтаж в квартире",
+                    "url": "https://hirank.ru/uslugi-elektromontazhnika/elektromontazh-v-kvartire/",
+                    "price_kopecks": 65000,
+                    "note": "Москва и МО, 2026; аналог: работы в щите, 1 модуль; НДС не указан"
+                },
+                {
+                    "title": "Дом-Электрик — прайс-лист 2026",
+                    "url": "https://dom-electric.ru/price",
+                    "price_kopecks": 60000,
+                    "note": "Москва, 2026; от; НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Установка УЗО или дифавтомата",
+            "unit": "шт",
+            "section": "electric",
+            "keywords": "узо, дифавтомат, дифференц",
+            "checked_at": "2026-12-05",
+            "sources": [
+                {
+                    "title": "gor-nn.ru — цены на электромонтаж",
+                    "url": "https://gor-nn.ru/prices.html",
+                    "price_kopecks": 172800,
+                    "note": "Нижний Новгород, 2026; «Монтаж УЗО 2Р» (дифавтомат 1Р — 1 152 ₽); НДС не указан"
+                },
+                {
+                    "title": "HIRANK — электромонтаж в квартире",
+                    "url": "https://hirank.ru/uslugi-elektromontazhnika/elektromontazh-v-kvartire/",
+                    "price_kopecks": 130000,
+                    "note": "Москва и МО, 2026; УЗО / дифавтомат 2-полюсный; НДС не указан"
+                },
+                {
+                    "title": "BLIXAR — сборка и монтаж электрощита",
+                    "url": "https://blixar.ru/elektroshchity",
+                    "price_kopecks": 92000,
+                    "note": "Москва и МО, прайс на 03.12.2026; УЗО двухполюсное (АВДТ 888 ₽); НДС не указан"
+                },
+                {
+                    "title": "Дом-Электрик — прайс-лист 2026",
+                    "url": "https://dom-electric.ru/price",
+                    "price_kopecks": 90000,
+                    "note": "Москва, 2026; от; УЗО, диф. двухполюсный; НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Сборка квартирного щита",
+            "unit": "компл",
+            "section": "electric",
+            "keywords": "щит, щиток, щр, що",
+            "checked_at": "2026-12-05",
+            "sources": [
+                {
+                    "title": "BLIXAR — сборка и монтаж электрощита",
+                    "url": "https://blixar.ru/elektroshchity",
+                    "price_kopecks": 5000000,
+                    "note": "Москва и МО, прайс на 03.12.2026; от; сборка и наполнение щита на 24 модуля (на 12 модулей от 26 667 ₽), корпус отдельно; НДС не указан"
+                },
+                {
+                    "title": "HomeElectric — прайс-лист",
+                    "url": "https://homeelectric.ru/price",
+                    "price_kopecks": 2500000,
+                    "note": "Москва и МО, год не указан; от; цена зависит от числа модулей; НДС не указан"
+                },
+                {
+                    "title": "elektriki-msk.ru — прайс-лист",
+                    "url": "https://elektriki-msk.ru/prajs-list/",
+                    "price_kopecks": 1500000,
+                    "note": "Москва и МО, 2025; от; монтаж и сборка электрощита на заказ; НДС не указан"
+                },
+                {
+                    "title": "Домашний мастерок — сборка электрощита",
+                    "url": "https://domashniy-masterok.ru/sborka-elektroschita/",
+                    "price_kopecks": 750000,
+                    "note": "Москва, год не указан; щит в квартире (24 модуля — 8 100 ₽); НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Установка потолочного светильника",
+            "unit": "шт",
+            "section": "electric",
+            "keywords": "светильник, люстр",
+            "checked_at": "2026-12-05",
+            "sources": [
+                {
+                    "title": "Ток-Тут — прайс-лист электромонтажных работ Москва 2026",
+                    "url": "https://tok-tut.ru/prajs-list-elektromontazhnyh-rabot/",
+                    "price_kopecks": 300000,
+                    "note": "Москва, 2026; аналог: потолочный светильник типа «Армстронг»; НДС не указан"
+                },
+                {
+                    "title": "Redfiks — прайс-лист на электромонтажные работы в Москве на 2026 год",
+                    "url": "https://redfiks.com/blog/prices/electrician",
+                    "price_kopecks": 190000,
+                    "note": "Москва, 2026; от; аналог: сборка и навеска люстры; агрегатор, цены ориентировочные"
+                },
+                {
+                    "title": "10кВт — прайс-лист на электромонтажные работы",
+                    "url": "https://10kvt.ru/price.php",
+                    "price_kopecks": 100000,
+                    "note": "Санкт-Петербург, 2026; люстра или потолочный светильник без сборки; НДС не указан"
+                },
+                {
+                    "title": "Ваш Электрик — стоимость электромонтажных работ",
+                    "url": "https://vash-elektrik.ru/price/",
+                    "price_kopecks": 93500,
+                    "note": "Москва и МО, прайс с 01.03.2026; монтаж светильника потолочного; НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Установка точечного светильника",
+            "unit": "шт",
+            "section": "electric",
+            "keywords": "светильник точеч, светильник встраива, даунлайт",
+            "checked_at": "2026-12-05",
+            "sources": [
+                {
+                    "title": "Redfiks — прайс-лист на электромонтажные работы в Москве на 2026 год",
+                    "url": "https://redfiks.com/blog/prices/electrician",
+                    "price_kopecks": 72000,
+                    "note": "Москва, 2026; от; точечный на подвесной/натяжной потолок; агрегатор, цены ориентировочные"
+                },
+                {
+                    "title": "Люкс Дизайн — расценки на электромонтажные работы в Москве",
+                    "url": "https://remontlyx.ru/usluga/ehlektromontazhnye-raboty",
+                    "price_kopecks": 70000,
+                    "note": "Москва, 2026; таблица «Освещение»; НДС не указан"
+                },
+                {
+                    "title": "Ваш Электрик — стоимость электромонтажных работ",
+                    "url": "https://vash-elektrik.ru/price/",
+                    "price_kopecks": 38500,
+                    "note": "Москва и МО, прайс с 01.03.2026; встроенные (точечные) светильники; НДС не указан"
+                },
+                {
+                    "title": "Д-Мастера — расценки на электромонтажные работы 2026 в Казани",
+                    "url": "https://kazan.d-mastera.ru/tseny-na-elektromontazhnye-raboty/",
+                    "price_kopecks": 18000,
+                    "note": "Казань, 2026; от; НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Установка настенного светильника",
+            "unit": "шт",
+            "section": "electric",
+            "keywords": "светильник настен, бра",
+            "checked_at": "2026-12-05",
+            "sources": [
+                {
+                    "title": "Ток-Тут — прайс-лист электромонтажных работ Москва 2026",
+                    "url": "https://tok-tut.ru/prajs-list-elektromontazhnyh-rabot/",
+                    "price_kopecks": 150000,
+                    "note": "Москва, 2026; от; установка бра (настенного светильника); НДС не указан"
+                },
+                {
+                    "title": "Ваш Электрик — стоимость электромонтажных работ",
+                    "url": "https://vash-elektrik.ru/price/",
+                    "price_kopecks": 120000,
+                    "note": "Москва и МО, прайс с 01.03.2026; монтаж светильника настенного; НДС не указан"
+                },
+                {
+                    "title": "Дом-Электрик — прайс-лист на электромонтажные работы в Нижнем Новгороде 2026",
+                    "url": "https://nnov.dom-electric.ru/price",
+                    "price_kopecks": 70000,
+                    "note": "Нижний Новгород, 2026; от; установка бра; НДС не указан"
+                },
+                {
+                    "title": "Мастера Быта — прайс-лист на электромонтажные работы в Москве 2026",
+                    "url": "https://masterabyta.ru/prajs-list-na-elektromontazhnye-raboty/",
+                    "price_kopecks": 40000,
+                    "note": "Москва, 2026; от; бра и настенные светильники; НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Протяжка кабеля в трубе",
+            "unit": "м",
+            "section": "electric",
+            "keywords": "кабел труб, кабел гофр, затягиван, провод труб",
+            "checked_at": "2026-12-05",
+            "sources": [
+                {
+                    "title": "Мастера Быта — прайс-лист на электромонтажные работы в Москве 2026",
+                    "url": "https://masterabyta.ru/prajs-list-na-elektromontazhnye-raboty/",
+                    "price_kopecks": 48000,
+                    "note": "Москва, 2026; от; протяжка кабеля в трубах в стяжке (затяжка в гофру — от 25 ₽/м); НДС не указан"
+                },
+                {
+                    "title": "СтройГарант — цены на электромонтажные работы в Самаре",
+                    "url": "https://stroygarant163.ru/ceny/elektromontazhnye-raboty.php",
+                    "price_kopecks": 8000,
+                    "note": "Самара, год не указан; аналог: протяжка кабеля в гофре; НДС не указан"
+                },
+                {
+                    "title": "Ваш Электрик — стоимость электромонтажных работ",
+                    "url": "https://vash-elektrik.ru/price/",
+                    "price_kopecks": 5500,
+                    "note": "Москва и МО, прайс с 01.03.2026; затяжка бронированного кабеля в трубу до 16 мм²; НДС не указан"
+                },
+                {
+                    "title": "Ток-Тут — прайс-лист электромонтажных работ Москва 2026",
+                    "url": "https://tok-tut.ru/prajs-list-elektromontazhnyh-rabot/",
+                    "price_kopecks": 4500,
+                    "note": "Москва, 2026; аналог: протяжка провода в металлорукаве; НДС не указан"
+                }
+            ]
+        },
+        {
+            "name": "Прокладка кабеля шлейфа",
+            "unit": "м",
+            "section": "fire",
+            "keywords": "кпсэ, кпс, кпсвв, шлейф, кабел кпсэ, кабел кпс, кабел шлейф, кабел огнестойк, кабел пожар",
+            "checked_at": "2026-12-05",
+            "sources": [
+                {
+                    "title": "Electro-IT — стоимость услуг на монтаж инженерных систем",
+                    "url": "https://electro-it.ru/czeny/",
+                    "price_kopecks": 65000,
+                    "note": "Москва и МО, 2026 (страница обновлена 26.08.2026); монтаж шлейфа пожарной сигнализации за 1 м; НДС не указан"
+                },
+                {
+                    "title": "Hanston — пожарная сигнализация: цена монтажа",
+                    "url": "https://hanston.ru/price/pozharnaya-signalizaciya-cena",
+                    "price_kopecks": 9500,
+                    "note": "Москва и МО, 2026; от; аналог: огнестойкая линия кабелем FRLS; НДС не указан"
+                },
+                {
+                    "title": "Техэмэнерджи — прокладка кабеля пожарной сигнализации в Самаре",
+                    "url": "https://samara.techemenergy.ru/prokladka-kabelya-pozharnoj-signalizacii",
+                    "price_kopecks": 8300,
+                    "note": "Самара, 2026; от; в кабель-канале; НДС не указан"
+                },
+                {
+                    "title": "СБГ — цены на монтаж охранно-пожарной сигнализации",
+                    "url": "https://ooosbg.ru/tseny-na-montazh-okhranno-pozharnoj-signalizatsii",
+                    "price_kopecks": 6000,
+                    "note": "Москва, 2025; от; аналог: кабель в подвесном потолке; с НДС"
+                }
+            ]
+        },
+        {
+            "name": "Установка электромеханического замка",
+            "unit": "шт",
+            "section": "access",
+            "keywords": "замок электромех",
+            "checked_at": "2026-12-05",
+            "sources": [
+                {
+                    "title": "Electro-IT — стоимость услуг на монтаж инженерных систем",
+                    "url": "https://electro-it.ru/czeny/",
+                    "price_kopecks": 680000,
+                    "note": "Москва и МО, 2026 (страница обновлена 26.08.2026); от; врезной на металлическую дверь (накладной от 3 500); НДС не указан"
+                },
+                {
+                    "title": "Safety24 — установка комплекта СКУД",
+                    "url": "https://www.safety24.ru/catalog/ustanovit_komplekt_skud_schityvatel_breloki_ili_klyuchi_5_kn_vykhoda_i_bp/",
+                    "price_kopecks": 650000,
+                    "note": "Москва, 2026; врезной (накладной 5 000 ₽); НДС не указан"
+                },
+                {
+                    "title": "АВС Москва — установка замка для домофона",
+                    "url": "https://avs-moscow.ru/stati/808-ustanovka-zamka-domofona",
+                    "price_kopecks": 450000,
+                    "note": "Москва и МО, 2026; НДС не указан"
+                },
+                {
+                    "title": "Sltok — монтаж слаботочных систем, прайс-лист",
+                    "url": "https://sltok.ru/slabotochnye-sistemy-price.html",
+                    "price_kopecks": 324700,
+                    "note": "Москва и МО, 2026; накладной на деревянную дверь; НДС не указан"
+                }
+            ]
         }
     ]
 }
