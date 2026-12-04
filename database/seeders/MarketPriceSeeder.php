@@ -64,20 +64,26 @@ class MarketPriceSeeder extends Seeder
                 $item->work_price_is_market = true;
             }
             if ($max !== null && $manual && $item->work_price_kopecks * 100 < $max * (100 - self::HINT_BELOW_PERCENT)) {
-                $hints[] = sprintf('• %s: ваша %s, рынок до %s за %s', $item->name,
-                    $money->format((int) $item->work_price_kopecks), $money->format($max), $item->unit);
+                $hints[] = sprintf(
+                    '• %s: ваша %s, рынок до %s за %s',
+                    $item->name,
+                    $money->format((int) $item->work_price_kopecks),
+                    $money->format($max),
+                    $item->unit,
+                );
             }
             $item->save();
         }
 
         if ($hints !== []) {
             $messages->create(
-                "Рыночные цены: ваша цена заметно ниже рынка (больше чем на ".self::HINT_BELOW_PERCENT." %). Ничего не менял — решайте сами, правка в «Прайсе работ».\n".implode("\n", $hints),
-                null, null, null,
+                'Рыночные цены: ваша цена заметно ниже рынка (больше чем на '.self::HINT_BELOW_PERCENT." %). Ничего не менял — решайте сами, правка в «Прайсе работ».\n".implode("\n", $hints),
+                null,
+                null,
+                null,
             );
         }
     }
-
 
     /**
      * @param  array<mixed>  $entry
