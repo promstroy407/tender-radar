@@ -24,11 +24,19 @@
         .canvas { overflow:auto; border:1px solid var(--line); border-radius:12px; background:#fff; max-height:78vh; touch-action:none; }
         .canvas svg { display:block; cursor:crosshair; }
         .hint { font-size:13px; }
+        #scale-form[hidden] { display:none !important; }
         @media (max-width:800px) { .editor { grid-template-columns:1fr; } .palette { position:static; flex-direction:row; flex-wrap:wrap; } }
     </style>
 
     <section class="card">
         <p class="hint" id="hint" role="status"></p>
+        <form id="scale-form" hidden style="display:flex;gap:6px;align-items:end;flex-wrap:wrap">
+            <label style="font-size:13px">Длина отрезка, мм
+                <input type="number" id="scale-mm" min="100" max="200000" step="1" inputmode="numeric" placeholder="например, 6000" style="width:160px">
+            </label>
+            <button type="submit" class="small">Применить масштаб</button>
+            <button type="button" class="secondary small" id="scale-cancel">Отмена</button>
+        </form>
         <div class="between" style="flex-wrap:wrap">
             <span class="muted" id="scale-info"></span>
             <span style="display:flex;gap:6px;align-items:center">
@@ -72,7 +80,8 @@
         tool: null, selected: null, zoom: 1, dirty: false, scaleStart: null,
     };
     const W = {{ $floor->image_width }}, H = {{ $floor->image_height }};
-    const R = Math.max(10, Math.round(Math.max(W, H) / 120));
+    // Значок — около 14 экранных пикселей при любом увеличении.
+    let R = 14;
     const svg = document.getElementById('plan');
     const layer = document.getElementById('device-layer');
     const scaleLayer = document.getElementById('scale-layer');
@@ -86,6 +95,7 @@
         return { x: Math.min(W, Math.max(0, Math.round(m.x))), y: Math.min(H, Math.max(0, Math.round(m.y))) };
     };
     const setHint = () => {
+        if (!scaleForm.hidden) return;
         const t = state.tool;
         hint.textContent = !state.scalePx
             ? 'Шаг 1. Выберите «Масштаб», щёлкните по двум концам стены известной длины и введите её длину в мм.'
@@ -155,9 +165,9 @@
             const a = state.scaleStart; drawScale(a, p); state.scaleStart = null;
             const px = Math.round(Math.hypot(p.x - a.x, p.y - a.y));
             if (px < 10) { hint.textContent = 'Слишком короткий отрезок — щёлкните по концам длинной стены.'; return; }
-            const mm = parseInt(window.prompt('Длина этого отрезка в миллиметрах (например, 6000):', '') || '', 10);
-            if (mm >= 100) { state.scalePx = px; state.scaleMm = mm; changed(); }
-            drawScale(null);
+            state.pendingScalePx = px;
+            scaleForm.hidden = false;
+            document.getElementById('scale-mm').focus();
             return;
         }
         if (state.tool && kinds[state.tool]) {
@@ -175,6 +185,16 @@
     });
     svg.addEventListener('pointerup', () => { drag = null; });
 
+    const scaleForm = document.getElementById('scale-form');
+    scaleForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const mm = parseInt(document.getElementById('scale-mm').value, 10);
+        if (!(mm >= 100 && mm <= 200000)) { hint.textContent = 'Введите длину от 100 до 200 000 мм.'; return; }
+        state.scalePx = state.pendingScalePx; state.scaleMm = mm;
+        scaleForm.hidden = true; drawScale(null); changed();
+    });
+    document.getElementById('scale-cancel').addEventListener('click', () => { scaleForm.hidden = true; drawScale(null); setHint(); });
+
     const removeSelected = () => {
         if (state.selected === null) return;
         state.devices.splice(state.selected, 1); state.selected = null; changed();
@@ -189,11 +209,15 @@
         state.devices[state.selected].group = g >= 1 && g <= 99 ? g : null; changed();
     });
 
-    const applyZoom = () => { svg.setAttribute('width', Math.round(W * state.zoom)); svg.setAttribute('height', Math.round(H * state.zoom)); };
+    const applyZoom = () => {
+        svg.setAttribute('width', Math.round(W * state.zoom)); svg.setAttribute('height', Math.round(H * state.zoom));
+        R = 14 / state.zoom; render();
+    };
     document.getElementById('zoom-in').addEventListener('click', () => { state.zoom = Math.min(4, state.zoom * 1.25); applyZoom(); });
     document.getElementById('zoom-out').addEventListener('click', () => { state.zoom = Math.max(0.1, state.zoom / 1.25); applyZoom(); });
     // Сначала план целиком по ширине окна.
-    state.zoom = Math.min(1, (document.getElementById('canvas').clientWidth - 2) / W) || 1;
+    const box = document.getElementById('canvas');
+    state.zoom = Math.min(1, (box.clientWidth - 2) / W, (window.innerHeight * 0.78 - 2) / H) || 1;
     applyZoom();
 
     const save = async () => {

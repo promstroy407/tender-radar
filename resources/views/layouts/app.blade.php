@@ -40,7 +40,7 @@
         .label { font-size:12px; color:var(--muted); }
         .section-title { margin:0; font-size:13px; font-weight:600; color:var(--muted); }
         label { font-size:13px; font-weight:600; color:var(--muted); display:flex; flex-direction:column; gap:6px; }
-        input[type=email], input[type=password], input[type=text], input[type=date], textarea { min-height:44px; border:1px solid var(--field); border-radius:10px; padding:0 12px; font:inherit; color:var(--ink); background:#fff; width:100%; }
+        input[type=email], input[type=password], input[type=text], input[type=date], input[type=number], textarea { min-height:44px; border:1px solid var(--field); border-radius:10px; padding:0 12px; font:inherit; color:var(--ink); background:#fff; width:100%; }
         textarea { padding:10px 12px; line-height:1.5; resize:vertical; }
         select { min-height:44px; border:1px solid var(--field); border-radius:10px; padding:0 10px; font:inherit; background:#fff; color:var(--ink); }
         .check { flex-direction:row; align-items:center; gap:8px; font-weight:500; color:var(--ink); }
