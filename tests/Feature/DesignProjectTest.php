@@ -147,11 +147,12 @@ class DesignProjectTest extends TestCase
 
         $floor->refresh();
         $this->assertSame(10.0, $floor->mmPerPixel());
-        $devices = $floor->devices()->orderBy('id')->get();
-        $this->assertCount(2, $devices);
-        $this->assertSame(DeviceKind::Socket, $devices[0]->kind);
-        $this->assertSame(5, $devices[0]->group_no);
-        $this->assertNull($devices[1]->group_no);
+        $this->assertSame(2, $floor->devices()->count());
+        $first = $floor->devices()->orderBy('id')->firstOrFail();
+        $last = $floor->devices()->orderByDesc('id')->firstOrFail();
+        $this->assertSame(DeviceKind::Socket, $first->kind);
+        $this->assertSame(5, $first->group_no);
+        $this->assertNull($last->group_no);
     }
 
     public function test_layout_is_validated(): void
