@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Enums\SettingKey;
 use App\Services\Eis\EisConfig;
+use App\Services\OwnerMessages\OwnerInbox;
 use App\Services\SettingsService;
 use App\Services\Telegram\LeadNotifier;
 use App\Services\Telegram\TelegramConfig;
@@ -49,6 +50,11 @@ class AppServiceProvider extends ServiceProvider
                 url44: (string) $config->get('services.eis.url_44'),
             );
         });
+
+        // Ящик сообщений владельцу — папка в корне проекта (её пишет pull-deploy.sh, в git её нет).
+        $this->app->when(OwnerInbox::class)
+            ->needs('$dir')
+            ->give(fn (Application $app): string => $app->basePath('.owner-inbox/inbox'));
 
         $this->app->when([TelegramUpdateHandler::class, TelegramWebhookService::class, LeadNotifier::class])
             ->needs('$appUrl')

@@ -17,6 +17,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Psr\Log\LoggerInterface;
+use RuntimeException;
 
 /**
  * Сообщения и напоминания владельцу: постановка, отмена, отправка в срок.
@@ -49,6 +50,73 @@ class OwnerMessageService
             'file_name' => $name,
             'send_at' => $sendAt ?? Carbon::now(),
         ]);
+    }
+
+    /**
+     * Сообщение из «почтового ящика»: файл уже лежит на сервере, копируем его к себе.
+     * $sourcePath — абсолютный путь к вложению в ящике.
+     */
+    public function createFromInbox(string $externalId, ?string $text, ?string $sourcePath, ?string $fileName, ?Carbon $sendAt): OwnerMessage
+    {
+        $path = null;
+        if ($sourcePath !== null) {
+            $ext = Str::lower(pathinfo($sourcePath, PATHINFO_EXTENSION));
+            $path = self::DIR.'/'.Str::uuid()->toString().($ext !== '' ? '.'.$ext : '');
+            $stream = fopen($sourcePath, 'rb');
+            if ($stream === false) {
+                throw new RuntimeException('Не удалось открыть вложение '.basename($sourcePath));
+            }
+            $saved = $this->disk()->writeStream($path, $stream);
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+            if (! $saved) {
+                throw new RuntimeException('Не удалось сохранить вложение '.basename($sourcePath));
+            }
+        }
+
+        return OwnerMessage::query()->create([
+            'text' => $text,
+            'file_path' => $path,
+            'file_name' => $sourcePath !== null ? ($fileName ?? basename($sourcePath)) : null,
+            'send_at' => $sendAt ?? Carbon::now(),
+            'external_id' => $externalId,
+        ]);
+    }
+
+    /** Непринятое сообщение из ящика: запись с причиной, чтобы не разбирать файл снова. */
+    public function rejectFromInbox(string $externalId, string $error, bool $warn = true): void
+    {
+        $message = OwnerMessage::query()->create([
+            'text' => null,
+            'send_at' => Carbon::now(),
+            'external_id' => $externalId,
+        ]);
+        $message->forceFill(['attempts' => OwnerMessage::MAX_ATTEMPTS, 'last_error' => Str::limit($error, 490)])->save();
+        if ($warn) {
+            $this->log->warning('Сообщение из ящика не принято: '.$error, ['external_id' => $externalId]);
+        }
+    }
+
+    /**
+     * Отмена из ящика: запись остаётся с пометкой — иначе тот же файл ящика
+     * при следующем разборе принялся бы снова.
+     */
+    public function cancelByExternalId(string $externalId): bool
+    {
+        $message = OwnerMessage::query()->where('external_id', $externalId)->first();
+        if ($message === null || $message->isSent()) {
+            return false;
+        }
+
+        $this->deleteFile($message);
+        $message->forceFill([
+            'file_path' => null,
+            'attempts' => OwnerMessage::MAX_ATTEMPTS,
+            'last_error' => 'Отменено.',
+        ])->save();
+
+        return true;
     }
 
     /**

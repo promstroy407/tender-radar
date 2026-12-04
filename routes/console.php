@@ -15,6 +15,9 @@ Artisan::command('inspire', function () {
 // оборвался (перезапуск при выкладке), бот не замолкает до завтра.
 Schedule::command('telegram:poll')->everyMinute()->withoutOverlapping(2);
 
+// Новые сообщения владельцу из «почтового ящика» (ветка soobshcheniya) — в очередь.
+Schedule::command('owner-messages:import')->everyMinute()->withoutOverlapping(5);
+
 // Сообщения и напоминания владельцу, чей срок наступил, и повторы неудачных (до 3 попыток).
 Schedule::command('owner-messages:send')->everyMinute()->withoutOverlapping(5);
 

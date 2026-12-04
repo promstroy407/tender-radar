@@ -6,6 +6,19 @@ set -euo pipefail
 
 cd /opt/tender-radar
 
+# Почтовый ящик сообщений владельцу от Claude (ветка soobshcheniya): только данные —
+# тексты и вложения; приложение заносит их в очередь (owner-messages:import).
+# Сбой ящика не мешает выкладке.
+sync_owner_inbox() {
+    git fetch --quiet origin soobshcheniya || return 0
+    rm -rf .owner-inbox.new
+    mkdir -p .owner-inbox.new
+    git archive FETCH_HEAD inbox | tar -x -C .owner-inbox.new
+    rm -rf .owner-inbox
+    mv .owner-inbox.new .owner-inbox
+}
+sync_owner_inbox 2>/dev/null || echo "Ящик сообщений владельцу не обновлён"
+
 git fetch --quiet origin production
 
 LOCAL="$(git rev-parse HEAD)"
