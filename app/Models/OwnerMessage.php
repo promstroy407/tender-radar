@@ -22,10 +22,11 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $sent_at
  * @property int $attempts
  * @property string|null $last_error
+ * @property string|null $external_id
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['text', 'file_path', 'file_name', 'send_at'])]
+#[Fillable(['text', 'file_path', 'file_name', 'send_at', 'external_id'])]
 class OwnerMessage extends Model
 {
     /** @use HasFactory<OwnerMessageFactory> */
