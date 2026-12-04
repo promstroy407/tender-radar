@@ -38,7 +38,7 @@ class OwnerInboxTest extends TestCase
 
     public function test_imports_text_reminder_once(): void
     {
-        $this->put('20261204-1040-a', ['text' => 'Позвонить поставщику', 'send_at' => now()->addDay()->toIso8601String()]);
+        $this->drop('20261204-1040-a', ['text' => 'Позвонить поставщику', 'send_at' => now()->addDay()->toIso8601String()]);
 
         $this->command('owner-messages:import')->expectsOutput('Принято: 1')->assertSuccessful();
         $this->command('owner-messages:import')->doesntExpectOutputToContain('Принято')->assertSuccessful();
@@ -52,7 +52,7 @@ class OwnerInboxTest extends TestCase
     public function test_imports_attachment_into_own_storage(): void
     {
         file_put_contents($this->dir.'/files/proekt.pdf', '%PDF-1.4 test');
-        $this->put('p1', ['text' => 'Проект', 'file' => 'files/proekt.pdf', 'file_name' => 'Проект_ЭОМ.pdf']);
+        $this->drop('p1', ['text' => 'Проект', 'file' => 'files/proekt.pdf', 'file_name' => 'Проект_ЭОМ.pdf']);
 
         $this->command('owner-messages:import')->assertSuccessful();
 
@@ -65,9 +65,9 @@ class OwnerInboxTest extends TestCase
     public function test_rejects_bad_files_without_retrying(): void
     {
         file_put_contents($this->dir.'/broken.json', '{не json');
-        $this->put('escape', ['text' => 'x', 'file' => 'files/../../etc/passwd']);
-        $this->put('late', ['text' => 'x', 'send_at' => now()->subDay()->toIso8601String()]);
-        $this->put('empty', ['text' => '']);
+        $this->drop('escape', ['text' => 'x', 'file' => 'files/../../etc/passwd']);
+        $this->drop('late', ['text' => 'x', 'send_at' => now()->subDay()->toIso8601String()]);
+        $this->drop('empty', ['text' => '']);
 
         $this->command('owner-messages:import')->assertSuccessful();
         $this->command('owner-messages:import')->assertSuccessful();
@@ -80,11 +80,11 @@ class OwnerInboxTest extends TestCase
 
     public function test_cancel_and_old_files(): void
     {
-        $this->put('r1', ['text' => 'Напомнить', 'send_at' => now()->addHour()->toIso8601String()]);
+        $this->drop('r1', ['text' => 'Напомнить', 'send_at' => now()->addHour()->toIso8601String()]);
         $this->command('owner-messages:import')->assertSuccessful();
 
-        $this->put('c1', ['cancel' => 'r1']);
-        $this->put('old', ['text' => 'Старое'], Carbon::now()->subDays(3)->getTimestamp());
+        $this->drop('c1', ['cancel' => 'r1']);
+        $this->drop('old', ['text' => 'Старое'], Carbon::now()->subDays(3)->getTimestamp());
         $this->command('owner-messages:import')->assertSuccessful();
 
         $this->assertFalse(OwnerMessage::query()->where('external_id', 'r1')->exists());
@@ -102,7 +102,7 @@ class OwnerInboxTest extends TestCase
     /**
      * @param  array<string, mixed>  $data
      */
-    private function put(string $id, array $data, ?int $mtime = null): void
+    private function drop(string $id, array $data, ?int $mtime = null): void
     {
         $path = $this->dir.'/'.$id.'.json';
         file_put_contents($path, json_encode($data, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR));
