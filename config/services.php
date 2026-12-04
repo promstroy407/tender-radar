@@ -55,6 +55,12 @@ return [
         'token' => env('LEADS_API_TOKEN'),
     ],
 
+    // Сообщения и напоминания владельцу в Telegram на /api/owner-messages. Токен создаёт
+    // php artisan owner-messages:token; владелец добавляет его в Claude как сетевой секрет среды.
+    'owner_messages' => [
+        'token' => env('OWNER_MESSAGES_TOKEN'),
+    ],
+
     'slack' => [
         'notifications' => [
             'bot_user_oauth_token' => env('SLACK_BOT_USER_OAUTH_TOKEN'),

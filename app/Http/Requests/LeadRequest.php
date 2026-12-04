@@ -9,7 +9,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Carbon;
 
 /**
- * Заявка с сайта es12.ru. Доступ проверяет AuthenticateLeadsToken (токен сайта).
+ * Заявка с сайта es12.ru. Доступ проверяет AuthenticateApiToken (токен сайта LEADS_API_TOKEN).
  * Строки обрезаются по краям, пустые становятся null.
  */
 class LeadRequest extends FormRequest

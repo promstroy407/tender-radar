@@ -64,5 +64,7 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('leads', fn (Request $request): Limit => Limit::perMinute(30)->by('leads'));
         // Список позиций без цены: читают раз в день, 10 в минуту с адреса — с запасом.
         RateLimiter::for('price-gaps', fn (Request $request): Limit => Limit::perMinute(10)->by((string) $request->ip()));
+        // Сообщения владельцу от Claude: 30 в минуту — с запасом, защита от зацикливания.
+        RateLimiter::for('owner-messages', fn (Request $request): Limit => Limit::perMinute(30)->by('owner-messages'));
     }
 }

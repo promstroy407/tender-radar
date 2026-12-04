@@ -12,7 +12,7 @@ cd "$(dirname "$0")/../.."
 source scripts/server/dump-lib.sh
 
 dump_db > "$out/db.sql.gz"
-if [ -d storage/app/private/kp ]; then
+if has_files; then
     dump_files > "$out/files.tar.gz"
 fi
 cp .env "$out/env"

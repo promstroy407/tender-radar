@@ -6,6 +6,7 @@ namespace App\Services\Telegram;
 
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\Factory as HttpFactory;
+use Illuminate\Http\Client\Response;
 use Throwable;
 
 /**
@@ -16,6 +17,9 @@ use Throwable;
 class TelegramBotClient
 {
     private const TIMEOUT_SECONDS = 15;
+
+    /** Файл до 45 МБ через пересыльщик — дольше обычного запроса. */
+    private const UPLOAD_TIMEOUT_SECONDS = 120;
 
     public function __construct(
         private readonly HttpFactory $http,
@@ -50,6 +54,47 @@ class TelegramBotClient
             );
         }
 
+        return $this->result($method, $response);
+    }
+
+    /**
+     * Отправка файла (sendDocument и т. п.) — multipart; остальные параметры — строками.
+     *
+     * @param  array<string, string|int>  $params
+     * @return mixed поле result из ответа Telegram
+     */
+    public function upload(string $method, array $params, string $field, string $path, string $fileName): mixed
+    {
+        if (preg_match('/^[A-Za-z]+$/', $method) !== 1 || preg_match('/^[a-z_]+$/', $field) !== 1) {
+            throw new TelegramApiException('Недопустимое имя метода или поля Telegram: '.$method);
+        }
+
+        $stream = @fopen($path, 'rb');
+        if ($stream === false) {
+            throw new TelegramApiException('Файл для отправки не найден: '.$fileName);
+        }
+
+        try {
+            $response = $this->http
+                ->timeout(self::UPLOAD_TIMEOUT_SECONDS)
+                ->acceptJson()
+                ->attach($field, $stream, $fileName)
+                ->post($this->methodUrl($method), array_map('strval', $params));
+        } catch (ConnectionException $e) {
+            throw new TelegramApiException('Telegram недоступен ('.$method.'): '.$this->mask($e->getMessage()));
+        } catch (Throwable $e) {
+            throw new TelegramApiException('Ошибка запроса к Telegram ('.$method.'): '.$this->mask($e->getMessage()));
+        } finally {
+            if (is_resource($stream)) {
+                fclose($stream);
+            }
+        }
+
+        return $this->result($method, $response);
+    }
+
+    private function result(string $method, Response $response): mixed
+    {
         $body = $response->json();
 
         if (! is_array($body) || ($body['ok'] ?? false) !== true) {

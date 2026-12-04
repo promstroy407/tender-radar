@@ -8,9 +8,25 @@ dump_db() {
     docker compose exec -T db sh -c 'pg_dump -U "$POSTGRES_USER" "$POSTGRES_DB"' | gzip
 }
 
-# Файлы, которые не вернуть из ЕИС: шаблон КП, загруженный владельцем.
+# Файлы, которые не вернуть из ЕИС: шаблон КП, загруженный владельцем, и
+# вложения ещё не отправленных напоминаний владельцу (после отправки удаляются).
 # Документацию и сметы тендеров приложение скачает заново — владелец решил
 # 02.12.2026 их не копировать (1,4 ГБ при 4,4 ГБ свободных на Диске).
+FILE_DIRS=(kp owner-messages)
+
+# Есть ли что копировать (папки создаются при первой загрузке).
+has_files() {
+    local dir
+    for dir in "${FILE_DIRS[@]}"; do
+        [ -d "storage/app/private/$dir" ] && return 0
+    done
+    return 1
+}
+
 dump_files() {
-    tar -C storage/app/private -czf - kp
+    local dir existing=()
+    for dir in "${FILE_DIRS[@]}"; do
+        [ -d "storage/app/private/$dir" ] && existing+=("$dir")
+    done
+    tar -C storage/app/private -czf - "${existing[@]}"
 }
