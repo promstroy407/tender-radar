@@ -48,7 +48,13 @@ if [ -n "$file" ]; then
     ext="${file##*.}"
     STORED="files/${id}.${ext}"
     cp "$file" "inbox/$STORED"
-    [ -n "$name" ] || export NAME="$(basename "$file")"
+    [ -n "$name" ] || name="$(basename "$file")"
+    # Без расширения Telegram показывает файл «непонятным» — дописываем расширение исходника.
+    case "$name" in
+        *."$ext") ;;
+        *) name="${name}.${ext}" ;;
+    esac
+    export NAME="$name"
 fi
 export STORED
 python3 - "inbox/${id}.json" <<'PY'
