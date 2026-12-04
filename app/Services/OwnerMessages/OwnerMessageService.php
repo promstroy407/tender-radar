@@ -98,11 +98,25 @@ class OwnerMessageService
         }
     }
 
+    /**
+     * Отмена из ящика: запись остаётся с пометкой — иначе тот же файл ящика
+     * при следующем разборе принялся бы снова.
+     */
     public function cancelByExternalId(string $externalId): bool
     {
         $message = OwnerMessage::query()->where('external_id', $externalId)->first();
+        if ($message === null || $message->isSent()) {
+            return false;
+        }
 
-        return $message !== null && $this->cancel($message);
+        $this->deleteFile($message);
+        $message->forceFill([
+            'file_path' => null,
+            'attempts' => OwnerMessage::MAX_ATTEMPTS,
+            'last_error' => 'Отменено.',
+        ])->save();
+
+        return true;
     }
 
     /**

@@ -87,7 +87,9 @@ class OwnerInboxTest extends TestCase
         $this->drop('old', ['text' => 'Старое'], Carbon::now()->subDays(3)->getTimestamp());
         $this->command('owner-messages:import')->assertSuccessful();
 
-        $this->assertFalse(OwnerMessage::query()->where('external_id', 'r1')->exists());
+        $cancelled = OwnerMessage::query()->where('external_id', 'r1')->sole();
+        $this->assertSame('Отменено.', $cancelled->last_error);
+        $this->assertSame(0, OwnerMessage::query()->pending()->count());
         $this->assertFalse(OwnerMessage::query()->where('external_id', 'old')->exists());
     }
 
