@@ -15,6 +15,9 @@ Artisan::command('inspire', function () {
 // оборвался (перезапуск при выкладке), бот не замолкает до завтра.
 Schedule::command('telegram:poll')->everyMinute()->withoutOverlapping(2);
 
+// Сообщения и напоминания владельцу, чей срок наступил, и повторы неудачных (до 3 попыток).
+Schedule::command('owner-messages:send')->everyMinute()->withoutOverlapping(5);
+
 // Нормативы ГЭСН и ставки труда (ФГИС ЦС публикует их поквартально): раз в неделю, ночью.
 Schedule::command('normatives:sync --if-stale=7')->dailyAt('03:17')->withoutOverlapping();
 
