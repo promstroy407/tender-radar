@@ -7,6 +7,7 @@ namespace Tests\Feature;
 use App\Enums\LineMatch;
 use App\Enums\PriceSection;
 use App\Models\EstimateLine;
+use App\Models\OwnerMessage;
 use App\Models\PriceItem;
 use App\Models\User;
 use App\Services\Estimates\PriceResolver;
@@ -14,6 +15,7 @@ use App\Services\Normatives\NormativePrice;
 use App\Services\Normatives\NormativePricer;
 use Database\Seeders\MarketPriceSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class MarketPriceTest extends TestCase
@@ -81,7 +83,7 @@ class MarketPriceTest extends TestCase
         $this->assertSame(100_000, $resolver->unitPrice($item, '50'));
     }
 
-    public function test_seeder_raises_own_price_to_market_maximum_once_per_check(): void
+    public function test_seeder_keeps_manual_price_and_fills_empty_one(): void
     {
         $own = PriceItem::factory()->create(['name' => 'Тестовый монтаж шинопровода', 'unit' => 'м', 'work_price_kopecks' => 90_000]);
         $file = database_path(MarketPriceSeeder::FILE);
@@ -104,7 +106,9 @@ class MarketPriceTest extends TestCase
 
         try {
             $this->seed(MarketPriceSeeder::class);
-            // Цену снизили вручную — повторная выкладка без новой проверки её не трогает.
+            // Вписанная вручную цена главнее рынка (решение 04.12.2026): 900 ₽ остаются.
+            $this->assertSame(90_000, PriceItem::query()->where('name', 'Тестовый монтаж шинопровода')->value('work_price_kopecks'));
+            // Повторная выкладка без новой проверки тоже ничего не трогает.
             PriceItem::query()->where('name', 'Тестовый монтаж шинопровода')->update(['work_price_kopecks' => 100_000]);
             $this->seed(MarketPriceSeeder::class);
             $this->assertSame(100_000, PriceItem::query()->where('name', 'Тестовый монтаж шинопровода')->value('work_price_kopecks'));
@@ -113,7 +117,6 @@ class MarketPriceTest extends TestCase
             $backup === null ? unlink($file) : file_put_contents($file, $backup);
         }
 
-        // Максимум рынка выше вашей цены — записан в вашу.
         $own->refresh();
         $this->assertSame(120_000, $own->work_price_kopecks);
         $this->assertSame(120_000, $own->marketPriceKopecks());
@@ -124,6 +127,32 @@ class MarketPriceTest extends TestCase
         $this->assertSame(300_000, $created->marketPriceKopecks());
         $this->assertSame('2026-11-25', $created->market_checked_at?->toDateString());
         $this->assertSame(0, PriceItem::query()->where('name', 'Пустая')->count());
+    }
+
+    public function test_market_updates_market_price_and_hints_when_manual_is_far_below(): void
+    {
+        Storage::fake('local');
+        $market = PriceItem::factory()->create(['name' => 'Тестовая рыночная', 'unit' => 'м', 'work_price_kopecks' => 10_000, 'work_price_is_market' => true]);
+        $cheap = PriceItem::factory()->create(['name' => 'Тестовая дешёвая', 'unit' => 'м', 'work_price_kopecks' => 20_000, 'work_price_is_market' => false]);
+        $file = database_path(MarketPriceSeeder::FILE);
+        $backup = is_file($file) ? (string) file_get_contents($file) : null;
+        $entry = fn (string $name, int $price): array => [
+            'name' => $name, 'unit' => 'м', 'section' => 'electric', 'keywords' => 'тестов', 'checked_at' => '2026-12-04',
+            'sources' => [['title' => 'Прайс', 'url' => 'https://a.example.test', 'price_kopecks' => $price]],
+        ];
+        file_put_contents($file, (string) json_encode(['items' => [$entry('Тестовая рыночная', 15_000), $entry('Тестовая дешёвая', 35_000)]], JSON_UNESCAPED_UNICODE));
+
+        try {
+            $this->seed(MarketPriceSeeder::class);
+        } finally {
+            $backup === null ? unlink($file) : file_put_contents($file, $backup);
+        }
+
+        $this->assertSame(15_000, $market->refresh()->work_price_kopecks);
+        $this->assertSame(20_000, $cheap->refresh()->work_price_kopecks);
+        $hint = OwnerMessage::query()->sole();
+        $this->assertStringContainsString('Тестовая дешёвая', (string) $hint->text);
+        $this->assertStringNotContainsString('Тестовая рыночная', (string) $hint->text);
     }
 
     public function test_price_gaps_list_names_only(): void
