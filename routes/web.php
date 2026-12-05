@@ -96,6 +96,10 @@ Route::middleware('auth')->group(function (): void {
         Route::delete('design/{project}', 'destroy')->name('design.destroy');
         Route::post('design/{project}/estimate', 'toEstimate')->name('design.estimate');
         Route::post('design/{project}/floors', 'addFloor')->name('design.floors.store');
+        Route::post('design/{project}/documents', 'addDocument')->name('design.documents.store');
+        Route::get('design-documents/{document}/pages/{page}', 'documentPage')->whereNumber('page')->name('design.documents.page');
+        Route::post('design-documents/{document}/floors', 'floorFromDocument')->name('design.documents.floor');
+        Route::delete('design-documents/{document}', 'destroyDocument')->name('design.documents.destroy');
         Route::get('design-floors/{floor}', 'editFloor')->name('design.floors.edit');
         Route::put('design-floors/{floor}/layout', 'saveLayout')->name('design.floors.layout');
         Route::get('design-floors/{floor}/image', 'image')->name('design.floors.image');

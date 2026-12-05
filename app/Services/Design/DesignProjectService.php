@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Design;
 
 use App\Enums\DeviceKind;
+use App\Models\DesignDocument;
 use App\Models\DesignFloor;
 use App\Models\DesignProject;
 use App\Models\User;
@@ -33,20 +34,67 @@ class DesignProjectService
         return DesignProject::query()->create($data + ['user_id' => $user->id]);
     }
 
-    public function addFloor(DesignProject $project, string $name, UploadedFile $plan, int $page = 1): DesignFloor
+    public function addFloor(DesignProject $project, string $name, UploadedFile $plan): DesignFloor
     {
         $source = (string) $plan->getRealPath();
-        $image = $this->converter->prepare($source, (string) $plan->getClientOriginalExtension(), $page);
+        $image = $this->converter->prepare($source, (string) $plan->getClientOriginalExtension());
 
+        return $this->storeFloor($project, $name, $image, $source);
+    }
+
+    /**
+     * PDF проекта целиком: сохраняем файл и миниатюры всех страниц, чтобы выбрать,
+     * какая страница — какой этаж.
+     */
+    public function addDocument(DesignProject $project, UploadedFile $pdf): DesignDocument
+    {
+        $source = (string) $pdf->getRealPath();
+        $thumbnails = $this->converter->thumbnails($source);
+
+        $path = $this->folder($project).'/docs/'.Str::uuid()->toString().'.pdf';
+        $this->putFile($path, $source);
+        $document = $project->documents()->create([
+            'name' => mb_substr((string) $pdf->getClientOriginalName(), 0, 255),
+            'path' => $path,
+            'pages' => count($thumbnails),
+        ]);
+        foreach ($thumbnails as $i => $thumbnail) {
+            $this->putFile($document->thumbnailPath($i + 1), $thumbnail);
+            @unlink($thumbnail);
+        }
+        @rmdir(dirname($thumbnails[0] ?? ''));
+
+        return $document;
+    }
+
+    /** Этаж из выбранной страницы загруженного PDF. */
+    public function floorFromDocument(DesignDocument $document, int $page, string $name): DesignFloor
+    {
+        $image = $this->converter->prepare($this->storage->disk('local')->path($document->path), 'pdf', $page);
+
+        return $this->storeFloor($document->project, $name, $image, null);
+    }
+
+    public function thumbnailPath(DesignDocument $document, int $page): string
+    {
+        return $this->storage->disk('local')->path($document->thumbnailPath($page));
+    }
+
+    public function deleteDocument(DesignDocument $document): void
+    {
+        $disk = $this->storage->disk('local');
+        $disk->delete($document->path);
+        $disk->deleteDirectory($document->thumbnailsFolder());
+        $document->delete();
+    }
+
+    /**
+     * @param  array{path: string, extension: string, width: int, height: int}  $image
+     */
+    private function storeFloor(DesignProject $project, string $name, array $image, ?string $source): DesignFloor
+    {
         $path = $this->folder($project).'/'.Str::uuid()->toString().'.'.$image['extension'];
-        $stream = fopen($image['path'], 'rb');
-        if ($stream === false) {
-            throw new PlanImageException('Не удалось прочитать картинку плана.');
-        }
-        $this->storage->disk('local')->put($path, $stream);
-        if (is_resource($stream)) {
-            fclose($stream);
-        }
+        $this->putFile($path, $image['path']);
         if ($image['path'] !== $source) {
             @unlink($image['path']);
         }
@@ -60,6 +108,18 @@ class DesignProjectService
             'image_width' => $image['width'],
             'image_height' => $image['height'],
         ]);
+    }
+
+    private function putFile(string $path, string $source): void
+    {
+        $stream = fopen($source, 'rb');
+        if ($stream === false) {
+            throw new PlanImageException('Не удалось прочитать файл плана.');
+        }
+        $this->storage->disk('local')->put($path, $stream);
+        if (is_resource($stream)) {
+            fclose($stream);
+        }
     }
 
     /**

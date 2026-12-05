@@ -9,10 +9,13 @@ use App\Enums\MountingMethod;
 use App\Enums\ObjectType;
 use App\Enums\StoveType;
 use App\Enums\SupplyPhases;
+use App\Http\Requests\DesignDocumentFloorRequest;
+use App\Http\Requests\DesignDocumentRequest;
 use App\Http\Requests\DesignFloorRequest;
 use App\Http\Requests\DesignLayoutRequest;
 use App\Http\Requests\DesignProjectRequest;
 use App\Models\DesignDevice;
+use App\Models\DesignDocument;
 use App\Models\DesignFloor;
 use App\Models\DesignProject;
 use App\Models\User;
@@ -57,7 +60,7 @@ class DesignProjectController extends Controller
 
     public function show(DesignProject $project): View
     {
-        $project->load(['floors.devices', 'estimate']);
+        $project->load(['floors.devices', 'estimate', 'documents']);
 
         return view('design.show', [
             'project' => $project,
@@ -82,12 +85,51 @@ class DesignProjectController extends Controller
     public function addFloor(DesignFloorRequest $request, DesignProject $project): RedirectResponse
     {
         try {
-            $floor = $this->projects->addFloor($project, $request->floorName(), $request->plan(), $request->page());
+            $floor = $this->projects->addFloor($project, $request->floorName(), $request->plan());
         } catch (PlanImageException $e) {
             return back()->withErrors(['plan' => $e->getMessage()])->withInput();
         }
 
         return redirect()->route('design.floors.edit', $floor)->with('status', 'План загружен. Сначала задайте масштаб.');
+    }
+
+    /** PDF проекта целиком: сохраняем и показываем страницы — какая из них какой этаж. */
+    public function addDocument(DesignDocumentRequest $request, DesignProject $project): RedirectResponse
+    {
+        try {
+            $document = $this->projects->addDocument($project, $request->document());
+        } catch (PlanImageException $e) {
+            return back()->withErrors(['document' => $e->getMessage()]);
+        }
+
+        return redirect()->to(route('design.show', $project).'#doc-'.$document->id)
+            ->with('status', 'Файл загружен: страниц — '.$document->pages.'. Выберите страницу с планом этажа.');
+    }
+
+    public function documentPage(DesignDocument $document, int $page): BinaryFileResponse
+    {
+        abort_unless($page >= 1 && $page <= $document->pages, 404);
+
+        return response()->file($this->projects->thumbnailPath($document, $page), ['Cache-Control' => 'private, max-age=86400']);
+    }
+
+    public function floorFromDocument(DesignDocumentFloorRequest $request, DesignDocument $document): RedirectResponse
+    {
+        try {
+            $floor = $this->projects->floorFromDocument($document, $request->page(), $request->floorName());
+        } catch (PlanImageException $e) {
+            return back()->withErrors(['page' => $e->getMessage()]);
+        }
+
+        return redirect()->route('design.floors.edit', $floor)->with('status', 'Этаж «'.$floor->name.'» создан со страницы '.$request->page().'. Задайте масштаб.');
+    }
+
+    public function destroyDocument(DesignDocument $document): RedirectResponse
+    {
+        $project = $document->project;
+        $this->projects->deleteDocument($document);
+
+        return redirect()->route('design.show', $project)->with('status', 'Файл удалён. Этажи, сделанные из него, остались.');
     }
 
     public function editFloor(DesignFloor $floor): View

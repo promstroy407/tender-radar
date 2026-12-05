@@ -35,6 +35,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $updated_at
  * @property-read Collection<int, DesignFloor> $floors
  * @property-read Estimate|null $estimate
+ * @property-read Collection<int, DesignDocument> $documents
  */
 #[Fillable(['name', 'customer', 'object_type', 'mounting', 'stove', 'phases', 'allowed_power_w', 'low_current', 'user_id', 'estimate_id'])]
 class DesignProject extends Model
@@ -71,5 +72,13 @@ class DesignProject extends Model
     public function estimate(): BelongsTo
     {
         return $this->belongsTo(Estimate::class);
+    }
+
+    /**
+     * @return HasMany<DesignDocument, $this>
+     */
+    public function documents(): HasMany
+    {
+        return $this->hasMany(DesignDocument::class)->orderBy('id');
     }
 }

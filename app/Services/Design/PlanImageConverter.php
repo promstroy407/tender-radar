@@ -15,6 +15,9 @@ class PlanImageConverter
     /** 150 dpi: на А3 это ~2500 px — линии видны, файл не огромный. */
     private const PDF_DPI = 150;
 
+    /** Миниатюры страниц для выбора: А3 — около 650 px. */
+    private const THUMB_DPI = 40;
+
     public function __construct(
         private readonly ProcessFactory $process,
     ) {}
@@ -45,5 +48,28 @@ class PlanImageConverter
         }
 
         return ['path' => $path, 'extension' => $extension === 'jpeg' ? 'jpg' : $extension, 'width' => $size[0], 'height' => $size[1]];
+    }
+
+    /**
+     * Миниатюры всех страниц PDF (40 dpi — видно, где какой план).
+     *
+     * @return list<string> пути к PNG во временной папке, по порядку страниц
+     */
+    public function thumbnails(string $pdf): array
+    {
+        $dir = sys_get_temp_dir().'/pages-'.bin2hex(random_bytes(6));
+        if (! mkdir($dir) && ! is_dir($dir)) {
+            throw new PlanImageException('Не удалось подготовить страницы PDF.');
+        }
+        $result = $this->process->newPendingProcess()->timeout(300)->run([
+            'pdftoppm', '-r', (string) self::THUMB_DPI, '-png', $pdf, $dir.'/p',
+        ]);
+        $files = glob($dir.'/p-*.png') ?: [];
+        if (! $result->successful() || $files === []) {
+            throw new PlanImageException('PDF не открылся. Сохраните файл заново или загрузите планы картинками.');
+        }
+        natsort($files);
+
+        return array_values($files);
     }
 }
