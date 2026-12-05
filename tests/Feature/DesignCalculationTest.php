@@ -66,12 +66,12 @@ class DesignCalculationTest extends TestCase
         $this->assertSame(10.4, $ip44->lengthM);
         $this->assertTrue($ip44->ok());
 
-        // СП 256: газовая плита — 4,5 кВт, cos 0,96 → 20,4 А. Разрешено 10 кВт → 43,5 А → C50, кабель 3×6.
+        // СП 256: газовая плита — 4,5 кВт, cos 0,96, 220 В → 21,3 А. Разрешено 10 кВт → 45,5 А → C50, кабель 3×6.
         $this->assertSame(4.5, $calc->designKw);
-        $this->assertSame(20.4, $calc->designCurrentA);
+        $this->assertSame(21.3, $calc->designCurrentA);
         $this->assertSame('C50 2P', $calc->inputBreaker);
         $this->assertSame('ВВГнг(А)-LS 3×6', $calc->inputCable);
-        $this->assertSame(0.66, $calc->inputDropPercent);
+        $this->assertSame(0.73, $calc->inputDropPercent);
         // Модули: ввод 2 + 1 + 2 + 2 = 7, с запасом 20 % — 9 → щит на 12.
         $this->assertSame(9, $calc->panelModules);
         $this->assertSame(12, $calc->panelSize);
@@ -136,12 +136,12 @@ class DesignCalculationTest extends TestCase
 
         $stove = collect($calc->groups)->first(fn (GroupResult $g): bool => $g->kind === GroupKind::Stove);
         $this->assertNotNull($stove);
-        // 7 кВт / (√3 × 400 В) = 10,1 А → C16 3P, кабель 5×2,5.
+        // 7 кВт / (√3 × 380 В) = 10,6 А → C16 3P, кабель 5×2,5.
         $this->assertTrue($stove->threePhase);
         $this->assertSame('АВДТ C16 3P+N 30 мА', $stove->breaker);
         $this->assertSame('ВВГнг(А)-LS 5×2,5', $stove->cable);
         $this->assertSame('L1–L3', $stove->phase);
-        // СП 256: электроплита — 10 кВт; 15 кВт по договору → 21,7 А → C25 3P, кабель 5×6.
+        // СП 256: электроплита — 10 кВт; 15 кВт по договору → 22,8 А → C25 3P, кабель 5×6.
         $this->assertSame(10.0, $calc->designKw);
         $this->assertSame('C25 3P', $calc->inputBreaker);
         $this->assertSame('ВВГнг(А)-LS 5×6', $calc->inputCable);
@@ -155,7 +155,7 @@ class DesignCalculationTest extends TestCase
         $floor = $this->floor($project, 1);
         $this->device($floor, DeviceKind::Panel, 0, 0);
         // 6000 px = 60 м по плану → 72,5 м кабеля; выделенная розетка 2,2 кВт:
-        // 2,5 мм² — 6,4 %, 4 мм² — 4,2 % (вместе с вводом), 6 мм² — 3,0 % → берётся 6 мм².
+        // 2,5 мм² — 7,0 %, 4 мм² — 4,6 % (вместе с вводом), 6 мм² — 3,3 % → берётся 6 мм².
         $this->device($floor, DeviceKind::SocketIp44, 6000, 0);
 
         $group = app(DesignCalculator::class)->calculate($project)->groups[0];
