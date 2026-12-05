@@ -20,18 +20,18 @@
 
     <section class="card">
         <h3 class="section-title">Как работать</h3>
-        <p class="muted">1. Загрузите PDF проекта и под страницей с планом нажмите «Сделать этажом» — для каждого этажа. Плана нет — создайте этаж по размерам дома (внизу). 2. В редакторе обведите дом рамкой и впишите его длину и ширину. 3. Расставьте щит, розетки, выключатели, светильники. 4. Расчёт, работы и материалы появятся ниже на этой странице.</p>
+        <p class="muted">1. Загрузите PDF проекта и под страницей с планом нажмите «Сделать этажом» — для каждого этажа. Размеры вписывать не нужно: масштаб берётся из чертежа (1:100). Плана нет — создайте этаж по размерам дома (внизу). 2. Если на листе несколько планов — в редакторе «Обрезать лишнее». 3. Расставьте щит, розетки, выключатели, светильники. 4. Расчёт, работы и материалы появятся ниже на этой странице.</p>
     </section>
 
     @foreach ($project->floors as $floor)
         <article class="card">
             <div class="between">
                 <h2 style="font-size:15px;font-weight:600">{{ $floor->name }}</h2>
-                <span class="muted">устройств: {{ $floor->devices->count() }}{{ $floor->hasScale() ? ' · дом '.number_format((int) $floor->length_mm, 0, ',', ' ').' × '.number_format((int) $floor->width_mm, 0, ',', ' ').' мм' : ' · дом не обведён' }}</span>
+                <span class="muted">устройств: {{ $floor->devices->count() }}{{ $floor->hasDrawingScale() ? ' · чертёж 1:'.$floor->drawing_scale : ($floor->hasScale() ? ' · дом '.number_format((int) $floor->length_mm, 0, ',', ' ').' × '.number_format((int) $floor->width_mm, 0, ',', ' ').' мм' : ' · дом не обведён') }}</span>
             </div>
             <a href="{{ route('design.floors.edit', $floor) }}" aria-label="Открыть редактор: {{ $floor->name }}">
                 @php
-                    $view = $floor->hasScale()
+                    $view = $floor->frame_w !== null
                         ? [max(0, (int) $floor->frame_x - 40), max(0, (int) $floor->frame_y - 40), (int) $floor->frame_w + 80, (int) $floor->frame_h + 80]
                         : [0, 0, $floor->image_width, $floor->image_height];
                     $r = max($view[2], $view[3]) / 110;

@@ -29,12 +29,14 @@ use Illuminate\Support\Carbon;
  * @property int|null $frame_h
  * @property int|null $length_mm длина дома по горизонтали плана
  * @property int|null $width_mm ширина дома по вертикали плана
+ * @property int|null $drawing_scale знаменатель масштаба чертежа PDF (100 = 1:100)
+ * @property int|null $image_dpi разрешение, с которым страница PDF стала картинкой
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read DesignProject $project
  * @property-read Collection<int, DesignDevice> $devices
  */
-#[Fillable(['design_project_id', 'name', 'position', 'image_path', 'image_width', 'image_height', 'frame_x', 'frame_y', 'frame_w', 'frame_h', 'length_mm', 'width_mm'])]
+#[Fillable(['design_project_id', 'name', 'position', 'image_path', 'image_width', 'image_height', 'frame_x', 'frame_y', 'frame_w', 'frame_h', 'length_mm', 'width_mm', 'drawing_scale', 'image_dpi'])]
 class DesignFloor extends Model
 {
     /** @use HasFactory<DesignFloorFactory> */
@@ -55,6 +57,8 @@ class DesignFloor extends Model
             'frame_h' => 'integer',
             'length_mm' => 'integer',
             'width_mm' => 'integer',
+            'drawing_scale' => 'integer',
+            'image_dpi' => 'integer',
         ];
     }
 
@@ -74,15 +78,29 @@ class DesignFloor extends Model
         return $this->hasMany(DesignDevice::class);
     }
 
-    /** Дом обведён рамкой и его размеры вписаны — можно считать метры. */
-    public function hasScale(): bool
+    /** Этаж со страницы PDF: масштаб известен из чертежа, вписывать размеры не нужно. */
+    public function hasDrawingScale(): bool
     {
-        return $this->frame_w !== null && $this->frame_w > 0 && $this->length_mm !== null && $this->length_mm > 0;
+        return $this->drawing_scale !== null && $this->drawing_scale > 0 && $this->image_dpi !== null && $this->image_dpi > 0;
     }
 
-    /** Миллиметров в одном пикселе плана — из длины дома и ширины рамки; без рамки — null. */
+    /** Можно считать метры: масштаб чертежа известен или дом обведён рамкой с размерами. */
+    public function hasScale(): bool
+    {
+        return $this->hasDrawingScale()
+            || ($this->frame_w !== null && $this->frame_w > 0 && $this->length_mm !== null && $this->length_mm > 0);
+    }
+
+    /**
+     * Миллиметров в одном пикселе плана: по масштабу чертежа (1 дюйм = 25,4 мм бумаги)
+     * или из длины дома и ширины рамки; без того и другого — null.
+     */
     public function mmPerPixel(): ?float
     {
+        if ($this->hasDrawingScale()) {
+            return (int) $this->drawing_scale * 25.4 / (int) $this->image_dpi;
+        }
+
         return $this->hasScale() ? (int) $this->length_mm / (int) $this->frame_w : null;
     }
 }

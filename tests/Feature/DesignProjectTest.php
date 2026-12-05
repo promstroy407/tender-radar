@@ -149,6 +149,32 @@ class DesignProjectTest extends TestCase
         $this->assertNull($outside->fresh());
     }
 
+    public function test_pdf_floor_is_cropped_without_typing_sizes(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $floor = $this->floorWithImage(2000, 1000);
+        $floor->update(['drawing_scale' => 100, 'image_dpi' => 200]);
+
+        $this->actingAs($admin)->get('/design-floors/'.$floor->id)->assertOk()
+            ->assertSee('Обрезать лишнее')->assertSee('чертёж 1:100')->assertDontSee('Длина дома (слева направо)');
+
+        $this->actingAs($admin)->put('/design-floors/'.$floor->id.'/frame', ['x' => 200, 'y' => 150, 'w' => 500, 'h' => 400])
+            ->assertRedirect('/design-floors/'.$floor->id);
+
+        $floor->refresh();
+        $this->assertSame(580, $floor->image_width);
+        // 500 px × 12,7 мм = 6350 мм; 400 px — 5080 мм; масштаб после обрезки тот же.
+        $this->assertSame(6350, $floor->length_mm);
+        $this->assertSame(5080, $floor->width_mm);
+        $this->assertSame(12.7, $floor->mmPerPixel());
+
+        $this->actingAs($admin)->put('/design-floors/'.$floor->id.'/drawing-scale', ['drawing_scale' => 50])
+            ->assertRedirect('/design-floors/'.$floor->id);
+        $this->assertSame(6.35, $floor->fresh()?->mmPerPixel());
+        $this->actingAs($admin)->put('/design-floors/'.$floor->id.'/drawing-scale', ['drawing_scale' => 33])
+            ->assertSessionHasErrors('drawing_scale');
+    }
+
     public function test_house_frame_must_fit_plan(): void
     {
         $admin = User::factory()->admin()->create();
