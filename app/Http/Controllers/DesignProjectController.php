@@ -198,7 +198,7 @@ class DesignProjectController extends Controller
         $routes = [];
         foreach ($calculation->groups as $group) {
             if (isset($group->routes[$floor->id])) {
-                $routes[] = ['group' => $group->number, 'color' => $this->colors->for($group->number), 'points' => $group->routes[$floor->id]];
+                $routes[] = ['group' => $group->number, 'color' => $this->colors->route($group), 'points' => $group->routes[$floor->id]];
             }
         }
 

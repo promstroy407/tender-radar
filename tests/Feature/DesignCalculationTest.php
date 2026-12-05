@@ -17,6 +17,7 @@ use App\Models\PriceItem;
 use App\Models\Region;
 use App\Models\User;
 use App\Services\Design\Calculation\DesignCalculator;
+use App\Services\Design\Calculation\GroupColors;
 use App\Services\Design\Calculation\GroupKind;
 use App\Services\Design\Calculation\GroupResult;
 use App\Services\Design\Calculation\WorkLine;
@@ -151,6 +152,28 @@ class DesignCalculationTest extends TestCase
         $this->assertSame(['Розетка' => 2], $groups['Розетки: спальня, 1 этаж']);
         $this->assertSame(['Розетка' => 1], $groups['Розетки: 1 этаж']);
         $this->assertCount(7, $groups);
+    }
+
+    public function test_lighting_is_split_into_two_groups_at_least(): void
+    {
+        $project = DesignProject::factory()->create();
+        $floor = $this->floor($project, 1);
+        $this->device($floor, DeviceKind::Panel, 0, 0);
+        foreach ([100, 200, 300, 400, 500] as $x) {
+            $this->device($floor, DeviceKind::Lamp, $x, 100);
+        }
+
+        $titles = array_map(fn ($g) => $g->title.' '.json_encode($g->devices, JSON_UNESCAPED_UNICODE), app(DesignCalculator::class)->calculate($project)->groups);
+
+        // Без комнат: 5 светильников на этаже — две группы (3 и 2), а не одна на весь этаж.
+        $this->assertSame(['Освещение: 1 этаж (1 из 2) {"Светильник":3}', 'Освещение: 1 этаж (2 из 2) {"Светильник":2}'], $titles);
+
+        // С комнатами: свет жилых комнат — отдельно от кухни, прихожей и санузла.
+        DesignRoom::query()->create(['design_floor_id' => $floor->id, 'kind' => RoomKind::Living, 'x' => 0, 'y' => 0, 'w' => 250, 'h' => 300]);
+        DesignRoom::query()->create(['design_floor_id' => $floor->id, 'kind' => RoomKind::Kitchen, 'x' => 260, 'y' => 0, 'w' => 300, 'h' => 300]);
+        $groups = app(DesignCalculator::class)->calculate($project->fresh() ?? $project)->groups;
+        $this->assertSame(['Освещение: жилые комнаты, 1 этаж', 'Освещение: кухня, прихожая, санузел, 1 этаж'], array_map(fn ($g) => $g->title, $groups));
+        $this->assertSame('#c62828', app(GroupColors::class)->route($groups[0]));
     }
 
     public function test_repair_adds_chasing_and_cable_in_chase(): void

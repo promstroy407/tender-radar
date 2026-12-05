@@ -40,7 +40,7 @@
                     <image href="{{ route('design.floors.image', $floor) }}?v={{ $floor->updated_at?->timestamp }}" x="0" y="0" width="{{ $floor->image_width }}" height="{{ $floor->image_height }}"/>
                     @foreach ($calculation->groups as $group)
                         @if (isset($group->routes[$floor->id]))
-                            <polyline points="{{ $colors->polyline($group->routes[$floor->id]) }}" fill="none" stroke="{{ $colors->for($group->number) }}" stroke-width="{{ $r / 3 }}" stroke-opacity="0.85"><title>Группа {{ $group->number }}: {{ $group->title }}</title></polyline>
+                            <polyline points="{{ $colors->polyline($group->routes[$floor->id]) }}" fill="none" stroke="{{ $colors->route($group) }}" stroke-width="{{ $r / 3 }}" stroke-opacity="0.85"><title>Группа {{ $group->number }}: {{ $group->title }}</title></polyline>
                         @endif
                     @endforeach
                     @foreach ($floor->devices as $device)
@@ -161,7 +161,7 @@
                     <tbody>
                         @foreach ($calculation->groups as $group)
                             <tr @if (! $group->ok()) style="background:var(--errbg)" @endif>
-                                <td><span style="color:{{ $colors->for($group->number) }}" aria-hidden="true">■</span> {{ $group->number }}</td>
+                                <td><span style="color:{{ $colors->route($group) }}" aria-hidden="true">■</span> {{ $group->number }}</td>
                                 <td>
                                     {{ $group->title }}@if ($group->auto) <span class="muted">· авто</span>@endif
                                     <div class="muted">@foreach ($group->devices as $label => $n){{ $label }} — {{ $n }}@if (! $loop->last), @endif @endforeach</div>

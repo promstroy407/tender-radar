@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Services\Design\Sheets;
 
+use App\Enums\DeviceKind;
 use App\Models\DesignFloor;
 use App\Services\Design\Calculation\GroupColors;
 use App\Services\Design\Calculation\ProjectCalculation;
@@ -33,10 +34,13 @@ class PlanImageRenderer
         if ($image === false) {
             throw new PlanImageException('План этажа «'.$floor->name.'» не открылся.');
         }
+        // Поиску стен нужен цвет пикселя, а не номер в палитре.
+        imagepalettetotruecolor($image);
         $canvas = imagecreatetruecolor(imagesx($image), imagesy($image));
         imagecopy($canvas, $image, 0, 0, 0, 0, imagesx($image), imagesy($image));
         // Подложка архитектора — серым на 55 %.
         imagefilledrectangle($canvas, 0, 0, imagesx($canvas), imagesy($canvas), (int) imagecolorallocatealpha($canvas, 255, 255, 255, 57));
+        $original = $image;
 
         // Размер значков — от размера дома на листе: ~3,5 мм на А3.
         $area = $this->area($floor);
@@ -50,7 +54,7 @@ class PlanImageRenderer
             if ($points === null || ! $sheet->showsGroup($group)) {
                 continue;
             }
-            $color = $this->color($canvas, $this->colors->for($group->number));
+            $color = $this->color($canvas, $this->colors->route($group));
             $previous = null;
             foreach ($points as $point) {
                 if ($previous !== null) {
@@ -68,7 +72,10 @@ class PlanImageRenderer
         imagesetthickness($canvas, max(1, (int) round($unit * 0.45)));
         foreach ($floor->devices as $device) {
             if ($sheet->shows($device->kind)) {
-                $this->symbols->draw($canvas, $device->kind, $device->x, $device->y, (int) round($unit * 2.2), $ink, $paper);
+                $wall = in_array($device->kind, [DeviceKind::Socket, DeviceKind::SocketIp44], true)
+                    ? $this->wallDirection($original, $device->x, $device->y, (int) round($unit * 12))
+                    : 0;
+                $this->symbols->draw($canvas, $device->kind, $device->x, $device->y, (int) round($unit * 2.2), $ink, $paper, $wall);
             }
         }
 
@@ -88,6 +95,37 @@ class PlanImageRenderer
         imagepng($canvas, $path, 6);
 
         return $path;
+    }
+
+    /**
+     * В какую сторону ближайшая стена: по четырём направлениям ищем первый тёмный пиксель
+     * на исходном плане (стены на чертеже — самые тёмные линии рядом с розеткой).
+     * Возвращает угол GD: 0 — справа, 90 — снизу, 180 — слева, 270 — сверху.
+     */
+    private function wallDirection(\GdImage $image, int $x, int $y, int $reach): int
+    {
+        $best = 270;
+        $bestDistance = PHP_INT_MAX;
+        foreach ([0 => [1, 0], 90 => [0, 1], 180 => [-1, 0], 270 => [0, -1]] as $angle => [$dx, $dy]) {
+            for ($step = 2; $step <= $reach; $step++) {
+                $px = $x + $dx * $step;
+                $py = $y + $dy * $step;
+                if ($px < 0 || $py < 0 || $px >= imagesx($image) || $py >= imagesy($image)) {
+                    break;
+                }
+                $rgb = imagecolorat($image, $px, $py);
+                $light = (($rgb >> 16) & 0xFF) * 0.3 + (($rgb >> 8) & 0xFF) * 0.59 + ($rgb & 0xFF) * 0.11;
+                if ($light < 110) {
+                    if ($step < $bestDistance) {
+                        $best = $angle;
+                        $bestDistance = $step;
+                    }
+                    break;
+                }
+            }
+        }
+
+        return $best;
     }
 
     /**
