@@ -30,8 +30,12 @@
                 <span class="muted">устройств: {{ $floor->devices->count() }}{{ $floor->hasScale() ? ' · дом '.number_format((int) $floor->length_mm, 0, ',', ' ').' × '.number_format((int) $floor->width_mm, 0, ',', ' ').' мм' : ' · дом не обведён' }}</span>
             </div>
             <a href="{{ route('design.floors.edit', $floor) }}" aria-label="Открыть редактор: {{ $floor->name }}">
-                @php($view = $floor->hasScale() ? [max(0, (int) $floor->frame_x - 40), max(0, (int) $floor->frame_y - 40), (int) $floor->frame_w + 80, (int) $floor->frame_h + 80] : [0, 0, $floor->image_width, $floor->image_height])
-                @php($r = max($view[2], $view[3]) / 110)
+                @php
+                    $view = $floor->hasScale()
+                        ? [max(0, (int) $floor->frame_x - 40), max(0, (int) $floor->frame_y - 40), (int) $floor->frame_w + 80, (int) $floor->frame_h + 80]
+                        : [0, 0, $floor->image_width, $floor->image_height];
+                    $r = max($view[2], $view[3]) / 110;
+                @endphp
                 <svg viewBox="{{ implode(' ', $view) }}" style="width:100%;max-height:420px;border:1px solid var(--line);border-radius:10px;background:#fff;display:block" role="img" aria-label="План: {{ $floor->name }}, устройств {{ $floor->devices->count() }}">
                     <image href="{{ route('design.floors.image', $floor) }}?v={{ $floor->updated_at?->timestamp }}" x="0" y="0" width="{{ $floor->image_width }}" height="{{ $floor->image_height }}"/>
                     @foreach ($floor->devices as $device)

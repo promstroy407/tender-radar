@@ -97,12 +97,18 @@
     </div>
 @endsection
 
+@php
+    $savedFrame = $floor->hasScale()
+        ? ['x' => $floor->frame_x, 'y' => $floor->frame_y, 'w' => $floor->frame_w, 'h' => $floor->frame_h, 'l' => $floor->length_mm, 'b' => $floor->width_mm]
+        : null;
+@endphp
+
 @push('scripts')
 <script>
 (() => {
     const kinds = @json(collect($kinds)->mapWithKeys(fn ($k) => [$k->value => ['mark' => $k->mark(), 'label' => $k->label()]]));
     const W = {{ $floor->image_width }}, H = {{ $floor->image_height }};
-    const savedFrame = @json($floor->hasScale() ? ['x' => $floor->frame_x, 'y' => $floor->frame_y, 'w' => $floor->frame_w, 'h' => $floor->frame_h, 'l' => $floor->length_mm, 'b' => $floor->width_mm] : null);
+    const savedFrame = {{ \Illuminate\Support\Js::from($savedFrame) }};
     const state = {
         devices: @json($devices),
         tool: null, selected: null, dirty: false,
