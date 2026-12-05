@@ -21,10 +21,6 @@ use App\Services\Design\Calculation\GroupKind;
 use App\Services\Design\Calculation\GroupResult;
 use App\Services\Design\Calculation\WorkLine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Process\PendingProcess;
-use Illuminate\Support\Facades\Process;
-use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 /**
@@ -247,33 +243,6 @@ class DesignCalculationTest extends TestCase
         $project = $this->houseWithLayout();
 
         $this->actingAs(User::factory()->create())->post('/design/'.$project->id.'/estimate')->assertForbidden();
-    }
-
-    public function test_pdf_page_is_chosen_on_upload(): void
-    {
-        Storage::fake('local');
-        Process::fake(['*pdftoppm*' => Process::result('', '', 1)]);
-        $admin = User::factory()->admin()->create();
-        $project = DesignProject::factory()->create();
-
-        $this->actingAs($admin)->from('/design/'.$project->id)->post('/design/'.$project->id.'/floors', [
-            'name' => '1 этаж',
-            'page' => '4',
-            'plan' => UploadedFile::fake()->create('proekt.pdf', 100, 'application/pdf'),
-        ])->assertSessionHasErrors('plan');
-
-        Process::assertRan(function (PendingProcess $process): bool {
-            $command = is_array($process->command) ? array_values($process->command) : [];
-            $at = array_search('-f', $command, true);
-
-            return is_int($at) && ($command[$at + 1] ?? null) === '4';
-        });
-
-        $this->actingAs($admin)->post('/design/'.$project->id.'/floors', [
-            'name' => '1 этаж',
-            'page' => '0',
-            'plan' => UploadedFile::fake()->create('proekt.pdf', 100, 'application/pdf'),
-        ])->assertSessionHasErrors('page');
     }
 
     /**

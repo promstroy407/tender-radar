@@ -39,22 +39,57 @@
     @endforeach
 
     <section class="card">
-        <h3 class="section-title">{{ $project->floors->isEmpty() ? 'План первого этажа' : 'Добавить этаж' }}</h3>
+        <h3 class="section-title">Проект целиком (PDF)</h3>
+        <p class="muted">Загрузите PDF один раз — ниже появятся все страницы. Нажмите «Сделать этажом» под страницей с планом.</p>
+        <form method="post" action="{{ route('design.documents.store', $project) }}" enctype="multipart/form-data" class="row" style="align-items:center">
+            @csrf
+            <input type="file" name="document" accept=".pdf,application/pdf" required>
+            <button type="submit">Загрузить PDF</button>
+        </form>
+        @error('document') <p class="error">{{ $message }}</p> @enderror
+        @error('page') <p class="error">{{ $message }}</p> @enderror
+    </section>
+
+    @foreach ($project->documents as $document)
+        <section class="card" id="doc-{{ $document->id }}">
+            <div class="between">
+                <h3 class="section-title">{{ $document->name }} · страниц: {{ $document->pages }}</h3>
+                <form method="post" action="{{ route('design.documents.destroy', $document) }}" onsubmit="return confirm('Удалить файл? Этажи, сделанные из него, останутся.')">
+                    @csrf
+                    @method('delete')
+                    <button type="submit" class="secondary small">Удалить файл</button>
+                </form>
+            </div>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px">
+                @for ($page = 1; $page <= $document->pages; $page++)
+                    <form method="post" action="{{ route('design.documents.floor', $document) }}" style="display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:10px;padding:6px">
+                        @csrf
+                        <input type="hidden" name="page" value="{{ $page }}">
+                        <a href="{{ route('design.documents.page', [$document, $page]) }}" target="_blank" rel="noopener" title="Открыть крупнее">
+                            <img src="{{ route('design.documents.page', [$document, $page]) }}" alt="Страница {{ $page }}" loading="lazy" style="width:100%;aspect-ratio:1.414;object-fit:contain;background:#fff;border-radius:6px">
+                        </a>
+                        <span class="muted">Страница {{ $page }}</span>
+                        <input type="text" name="name" placeholder="Название этажа" value="{{ ($project->floors->count() + 1).' этаж' }}" maxlength="100" required>
+                        <button type="submit" class="secondary small">Сделать этажом</button>
+                    </form>
+                @endfor
+            </div>
+        </section>
+    @endforeach
+
+    <section class="card">
+        <h3 class="section-title">Или план одного этажа картинкой</h3>
         <form method="post" action="{{ route('design.floors.store', $project) }}" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:8px">
             @csrf
             <label>Название этажа
                 <input type="text" name="name" value="{{ old('name', $project->floors->isEmpty() ? '1 этаж' : ($project->floors->count() + 1).' этаж') }}" maxlength="100" required>
             </label>
             @error('name') <p class="error">{{ $message }}</p> @enderror
-            <label>План — PDF или картинка
+            <label>Картинка плана (PNG, JPG) или PDF из одной страницы
                 <input type="file" name="plan" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/*" required>
             </label>
             @error('plan') <p class="error">{{ $message }}</p> @enderror
-            <label>Страница PDF с планом этого этажа
-                <input type="number" name="page" value="{{ old('page', 1) }}" min="1" max="500" step="1" inputmode="numeric">
-            </label>
-            @error('page') <p class="error">{{ $message }}</p> @enderror
-            <button type="submit">Загрузить план</button>
+            <button type="submit" class="secondary">Загрузить план</button>
         </form>
     </section>
 
