@@ -22,6 +22,7 @@ use App\Models\DesignFloor;
 use App\Models\DesignProject;
 use App\Models\User;
 use App\Services\Design\Calculation\DesignCalculator;
+use App\Services\Design\Calculation\GroupColors;
 use App\Services\Design\DesignEstimateExporter;
 use App\Services\Design\DesignProjectService;
 use App\Services\Design\PlanImageException;
@@ -44,6 +45,7 @@ class DesignProjectController extends Controller
         private readonly DesignEstimateExporter $exporter,
         private readonly ProjectMaterials $materials,
         private readonly MoneyFormatter $money,
+        private readonly GroupColors $colors,
     ) {}
 
     public function index(): View
@@ -74,6 +76,7 @@ class DesignProjectController extends Controller
             'project' => $project,
             'counts' => $this->projects->deviceCounts($project),
             'calculation' => $calculation,
+            'colors' => $this->colors,
             'materials' => $calculation->materials === [] ? null : $this->materials->estimate($calculation->materials),
             'money' => $this->money,
         ]);
@@ -169,8 +172,19 @@ class DesignProjectController extends Controller
     {
         $floor->load(['project', 'devices']);
 
+        // Трассы групп этого этажа по последней сохранённой расстановке — рисуются поверх плана.
+        $calculation = $this->calculator->calculate($floor->project);
+        $routes = [];
+        foreach ($calculation->groups as $group) {
+            if (isset($group->routes[$floor->id])) {
+                $routes[] = ['group' => $group->number, 'color' => $this->colors->for($group->number), 'points' => $group->routes[$floor->id]];
+            }
+        }
+
         return view('design.floor', [
             'floor' => $floor,
+            'routes' => $routes,
+            'groupColors' => GroupColors::COLORS,
             'kinds' => array_values(array_filter(
                 DeviceKind::cases(),
                 fn (DeviceKind $kind): bool => ! $kind->isLowCurrent() || $floor->project->low_current,
