@@ -28,8 +28,8 @@
         .palette .mark { display:inline-flex; min-width:28px; justify-content:center; border-radius:6px; background:#fff; color:var(--ink); font-size:11px; padding:1px 3px; }
         .palette label { font-size:12px; }
         .work { display:flex; flex-direction:column; gap:6px; min-height:0; }
-        .bar { display:flex; flex:none; gap:6px; align-items:center; flex-wrap:wrap; }
-        .bar .hint { flex:1; min-width:200px; font-size:13px; margin:0; }
+        .editor-bar { display:flex; flex:none; gap:6px; align-items:center; flex-wrap:wrap; }
+        .editor-bar .hint { flex:1; min-width:200px; font-size:13px; margin:0; }
         .canvas { flex:1; min-height:0; border:1px solid var(--line); border-radius:12px; background:#fff; overflow:hidden; touch-action:none; position:relative; }
         .canvas svg { display:block; width:100%; height:100%; cursor:crosshair; user-select:none; }
         .canvas svg.panning { cursor:grabbing; }
@@ -43,7 +43,7 @@
             .palette button { flex:none; height:36px; min-height:36px; }
             .palette label { flex:none; display:flex; align-items:center; gap:4px; white-space:nowrap; }
             .palette label input { width:70px; }
-            .bar .hint { flex-basis:100%; }
+            .editor-bar .hint { flex-basis:100%; }
         }
     </style>
 
@@ -64,7 +64,7 @@
         </div>
 
         <div class="work">
-            <div class="bar">
+            <div class="editor-bar">
                 <p class="hint" id="hint" role="status"></p>
                 <button type="button" class="secondary small" data-pan="-1,0" aria-label="Сдвинуть план влево">←</button>
                 <button type="button" class="secondary small" data-pan="0,-1" aria-label="Сдвинуть план вверх">↑</button>
