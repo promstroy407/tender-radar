@@ -10,12 +10,16 @@ use GdImage;
 /**
  * Условные графические обозначения по ГОСТ 21.210-2014 (упрощённо, как в ручном проекте 03.12):
  * светильник — круг с крестом, наружный — круг с точкой, выключатель — точка с флажком,
- * розетка — полукруг с заземлением (IP44 — залитый), щит — прямоугольник с залитой половиной.
+ * розетка — полукруг к стене с отводом (IP44 — залитый), щит — прямоугольник с залитой половиной.
  */
 class GostSymbols
 {
-    /** Рисует обозначение с центром (x, y); r — «радиус» значка в пикселях. */
-    public function draw(GdImage $image, DeviceKind $kind, int $x, int $y, int $r, int $ink, int $paper): void
+    /**
+     * Рисует обозначение с центром (x, y); r — «радиус» значка в пикселях.
+     * $wall — где стена от точки, градусы GD (0 — справа, 90 — снизу, 180 — слева, 270 — сверху):
+     * розетка рисуется полукругом, открытым к стене, с отводом в комнату (как у владельца 05.12).
+     */
+    public function draw(GdImage $image, DeviceKind $kind, int $x, int $y, int $r, int $ink, int $paper, int $wall = 0): void
     {
         $d = 2 * $r;
         switch ($kind) {
@@ -38,16 +42,22 @@ class GostSymbols
                 break;
             case DeviceKind::Socket:
             case DeviceKind::SocketIp44:
-                // Верхний полукруг (в GD углы — по часовой от «3 часов»), черта заземления снизу.
+                // Полукруг выпуклостью в комнату, концами к стене; отвод из середины дуги — в комнату.
+                // IP44 — залитый полукруг.
+                $from = $wall + 90;
+                $to = $wall + 270;
                 if ($kind === DeviceKind::SocketIp44) {
-                    imagefilledarc($image, $x, $y, $d, $d, 180, 360, $ink, IMG_ARC_PIE);
+                    imagefilledarc($image, $x, $y, $d, $d, $from, $to, $ink, IMG_ARC_PIE);
                 } else {
-                    imagefilledarc($image, $x, $y, $d, $d, 180, 360, $paper, IMG_ARC_PIE);
-                    imagearc($image, $x, $y, $d, $d, 180, 360, $ink);
+                    imagearc($image, $x, $y, $d, $d, $from, $to, $ink);
                 }
-                imageline($image, $x - $r, $y, $x + $r, $y, $ink);
-                imageline($image, $x, $y - $r, $x, $y - (int) round($r * 1.6), $ink);
-                imageline($image, $x - (int) round($r * 1.2), $y + (int) round($r * 0.4), $x + (int) round($r * 1.2), $y + (int) round($r * 0.4), $ink);
+                $back = deg2rad($wall + 180);
+                imageline(
+                    $image,
+                    $x + (int) round(cos($back) * $r), $y + (int) round(sin($back) * $r),
+                    $x + (int) round(cos($back) * $r * 1.9), $y + (int) round(sin($back) * $r * 1.9),
+                    $ink,
+                );
                 break;
             case DeviceKind::PowerOutlet:
             case DeviceKind::Stove:
@@ -86,7 +96,7 @@ class GostSymbols
         $ink = (int) imagecolorallocate($image, 0, 0, 0);
         imagefill($image, 0, 0, $paper);
         imagesetthickness($image, 3);
-        $this->draw($image, $kind, 55, 32, 14, $ink, $paper);
+        $this->draw($image, $kind, 62, 30, 14, $ink, $paper);
         $path = sys_get_temp_dir().'/sheet-icon-'.$kind->value.'-'.bin2hex(random_bytes(4)).'.png';
         imagepng($image, $path);
 

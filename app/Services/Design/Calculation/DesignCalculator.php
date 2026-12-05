@@ -80,6 +80,9 @@ class DesignCalculator
     /** Автогруппа света — не больше 20 точек (светильники и выключатели). */
     private const int LIGHT_POINTS_PER_GROUP = 20;
 
+    /** С этого числа светильников на этаже свет — минимум двумя группами (владелец 05.12.2026). */
+    private const int LIGHTS_FOR_TWO_GROUPS = 4;
+
     /**
      * Сколько кабеля спускается по стене к устройству от трассы, м.
      *
@@ -225,7 +228,7 @@ class DesignCalculator
                     $buckets[$key] ??= ['number' => $device->group_no, 'title' => '', 'auto' => false, 'items' => []];
                 } else {
                     [$key, $title] = match ($device->kind) {
-                        DeviceKind::Lamp, DeviceKind::Switch => ['light-'.$floor->id, 'Освещение: '.$floor->name],
+                        DeviceKind::Lamp, DeviceKind::Switch => $this->lightBucket($floor, $device),
                         DeviceKind::LampOutdoor => ['outdoor', 'Наружное освещение'],
                         DeviceKind::Socket, DeviceKind::SocketIp44 => $this->socketBucket($floor, $device),
                         DeviceKind::Stove => ['dev-'.$device->id, 'Электроплита'],
@@ -264,14 +267,25 @@ class DesignCalculator
     private function splitAutoBuckets(array $buckets, DesignDevice $panel, DesignFloor $panelFloor): array
     {
         $result = [];
+        $lightZones = [];
+        foreach (array_keys($buckets) as $key) {
+            if (preg_match('/^light-(\d+)-/', $key, $m) === 1) {
+                $lightZones[$m[1]] = ($lightZones[$m[1]] ?? 0) + 1;
+            }
+        }
         foreach ($buckets as $key => $bucket) {
             $count = count($bucket['items']);
+            $lamps = count(array_filter($bucket['items'], fn (array $item): bool => $item[1]->kind === DeviceKind::Lamp));
             // На сколько групп делить: кухня — на 3, остальное — по 6 розеток (20 точек света), поровну.
             $parts = match (true) {
                 ! $bucket['auto'] => 1,
                 str_starts_with($key, 'kitchen-') => min((int) RoomKind::Kitchen->socketGroups(), $count),
                 str_starts_with($key, 'sockets-') => (int) ceil($count / self::SOCKETS_PER_GROUP),
-                str_starts_with($key, 'light-') => (int) ceil($count / self::LIGHT_POINTS_PER_GROUP),
+                // ПУЭ 6.2.2: не больше 20 точек на группу; одна зона света на этаже при 4+ светильниках — на две группы.
+                str_starts_with($key, 'light-') => max(
+                    (int) ceil($count / self::LIGHT_POINTS_PER_GROUP),
+                    preg_match('/^light-(\d+)-/', $key, $m) === 1 && ($lightZones[$m[1]] ?? 0) === 1 && $lamps >= self::LIGHTS_FOR_TWO_GROUPS ? 2 : 1,
+                ),
                 default => 1,
             };
             if ($parts <= 1) {
@@ -295,6 +309,27 @@ class DesignCalculator
         }
 
         return $result;
+    }
+
+    /**
+     * Зона освещения: свет и розетки — разными линиями (СП 256.1325800.2016, п. 10.2); свет жилых
+     * комнат (гостиная, спальни, кабинет) — отдельно от кухни, прихожей и санузла. Без комнат — весь
+     * свет этажа одной зоной, она потом делится на две группы.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function lightBucket(DesignFloor $floor, DesignDevice $device): array
+    {
+        $room = $floor->rooms->first(fn (DesignRoom $room): bool => $room->contains($device->x, $device->y));
+        if ($room === null) {
+            return $floor->rooms->isEmpty()
+                ? ['light-'.$floor->id.'-all', 'Освещение: '.$floor->name]
+                : ['light-'.$floor->id.'-service', 'Освещение: кухня, прихожая, санузел, '.$floor->name];
+        }
+
+        return in_array($room->kind, [RoomKind::Living, RoomKind::Bedroom, RoomKind::Office], true)
+            ? ['light-'.$floor->id.'-living', 'Освещение: жилые комнаты, '.$floor->name]
+            : ['light-'.$floor->id.'-service', 'Освещение: кухня, прихожая, санузел, '.$floor->name];
     }
 
     /**

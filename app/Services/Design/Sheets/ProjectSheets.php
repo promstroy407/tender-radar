@@ -300,7 +300,7 @@ class ProjectSheets
 
         foreach ($groups as $i => $group) {
             $x = $x0 + $col * $i + $col / 2;
-            $color = $this->colors->for($group->number);
+            $color = $this->colors->route($group);
             $svg .= '<line x1="'.$x.'" y1="'.$bus.'" x2="'.$x.'" y2="'.$tableTop.'" stroke="'.$color.'" stroke-width="0.6"/>';
             $svg .= '<rect x="'.($x - 3).'" y="58" width="6" height="12" fill="#fff" stroke="#000" stroke-width="0.4"/>';
             if ($group->kind->needsRcd()) {
@@ -360,11 +360,11 @@ class ProjectSheets
         $groups = '';
         foreach ($calc->groups as $group) {
             if (isset($group->routes[$floor->id]) && $sheet->showsGroup($group)) {
-                $groups .= '<tr><td class="c" style="width:22mm;color:'.$this->colors->for($group->number).'">гр.'.$group->number.'</td><td>'.e($group->breaker).', '.e($group->cable).'</td></tr>';
+                $groups .= '<tr><td class="c" style="width:22mm;color:'.$this->colors->route($group).'">гр.'.$group->number.'</td><td>'.e($group->breaker).', '.e($group->cable).'</td></tr>';
             }
         }
         $this->html($pdf, 315, 12, 95, 220, '<h3>'.e($sheet->title($floor->name)).'</h3><p class="m">Условные обозначения (ГОСТ 21.210-2014)</p><table>'.$legend.'</table>'
-            .'<p class="m">Группы — цвет линии на плане</p><table>'.$groups.'</table>'
+            .'<p class="m">Группы: освещение — красные линии, розетки и силовые — синие</p><table>'.$groups.'</table>'
             .'<p class="m">Трассы показаны условно, по кратчайшему пути под прямыми углами; уточняются при монтаже.</p>');
 
         return $icons;
