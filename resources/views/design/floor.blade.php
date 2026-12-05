@@ -15,6 +15,7 @@
 
 {{-- Без нижнего меню: всё место — плану. --}}
 @section('bottom')
+    <span hidden></span>
 @endsection
 
 @section('content')
@@ -37,9 +38,12 @@
         .frame-form label { font-size:13px; }
         .frame-form input { width:130px; }
         @media (max-width:800px) {
-            .editor { grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr); }
-            .palette { flex-direction:row; overflow-x:auto; overflow-y:hidden; }
-            .palette button { flex:none; }
+            .editor { grid-template-columns:1fr; grid-template-rows:48px minmax(0,1fr); height:calc(100dvh - 110px); }
+            .palette { flex-direction:row; align-items:center; overflow-x:auto; overflow-y:hidden; height:48px; }
+            .palette button { flex:none; height:36px; min-height:36px; }
+            .palette label { flex:none; display:flex; align-items:center; gap:4px; white-space:nowrap; }
+            .palette label input { width:70px; }
+            .bar .hint { flex-basis:100%; }
         }
     </style>
 
