@@ -176,6 +176,7 @@ class DesignCalculator
             phaseLoadsKw: $phaseLoads,
             panelModules: $modules,
             panelSize: $panelSize,
+            panelSizeLabel: $this->modules($panelSize),
             works: $problems === [] ? $this->works($project, $groups, $panelSize, $inputCable) : [],
             materials: $problems === [] ? $this->materials($project, $groups, $panelSize, $inputA, $inputCores, $inputSection) : [],
             problems: $problems,
@@ -675,7 +676,7 @@ class DesignCalculator
 
         // Установка автоматов и дифавтоматов входит в сборку щита (решение владельца 05.12.2026).
         $lines = [
-            new WorkLine('Сборка и установка щита ЩР-1 на '.$panelSize.' модулей', 'компл', 1000, 'с автоматами, дифавтоматами и ГЗШ'),
+            new WorkLine('Сборка и установка щита ЩР-1 на '.$this->modules($panelSize), 'компл', 1000, 'с автоматами, дифавтоматами и ГЗШ'),
         ];
         if ($repair) {
             $lines[] = new WorkLine('Штробление стен под кабель', 'м', (int) ceil($hidden) * 1000, 'по длине кабеля в штрабе');
@@ -733,7 +734,7 @@ class DesignCalculator
             $lines[$code]['milli'] += $milli;
         };
 
-        $add('panel-'.$panelSize, 'Щит распределительный модульный на '.$panelSize.' модулей, с шинами N и PE', 'шт', 1000);
+        $add('panel-'.$panelSize, 'Щит распределительный модульный на '.$this->modules($panelSize).', с шинами N и PE', 'шт', 1000);
         $poles = $threePhaseSupply ? '3P' : '2P';
         $add('breaker-'.strtolower($poles).'-c'.$inputA, 'Выключатель автоматический '.$poles.' C'.$inputA.' (вводной)', 'шт', 1000);
 
@@ -778,6 +779,19 @@ class DesignCalculator
         }
 
         return $result;
+    }
+
+    /** «24 модуля», «36 модулей», «21 модуль». */
+    private function modules(int $n): string
+    {
+        $word = match (true) {
+            $n % 100 >= 11 && $n % 100 <= 14 => 'модулей',
+            $n % 10 === 1 => 'модуль',
+            $n % 10 >= 2 && $n % 10 <= 4 => 'модуля',
+            default => 'модулей',
+        };
+
+        return $n.' '.$word;
     }
 
     private function countDevices(DesignProject $project, DeviceKind ...$kinds): int

@@ -17,6 +17,7 @@ final readonly class ProjectCalculation
      * @param  list<MaterialLine>  $materials  без светильников — их выбирает заказчик
      * @param  list<string>  $problems  что мешает расчёту (нет щита, нет масштаба…)
      * @param  list<string>  $assumptions  принятые допущения — показываем рядом с итогом
+     * @param  string  $panelSizeLabel  «24 модуля», «36 модулей» — для текстов
      */
     public function __construct(
         public float $installedKw,
@@ -33,6 +34,7 @@ final readonly class ProjectCalculation
         public array $phaseLoadsKw,
         public int $panelModules,
         public int $panelSize,
+        public string $panelSizeLabel,
         public array $works,
         public array $materials,
         public array $problems,

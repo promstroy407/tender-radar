@@ -230,7 +230,7 @@ class ProjectSheets
             ['Расчётный ток на вводе', $this->num($calc->designCurrentA, 1).' А'],
             ['Вводной аппарат и кабель', e($calc->inputBreaker.', '.$calc->inputCable)],
             ['Потеря напряжения на вводе', $this->num($calc->inputDropPercent, 2).' %'],
-            ['Щит', 'ЩР-1 на '.$calc->panelSize.' модулей'],
+            ['Щит', 'ЩР-1 на '.$calc->panelSizeLabel],
             ['Категория надёжности электроснабжения', 'III'],
         ];
         $main = '';
@@ -324,7 +324,7 @@ class ProjectSheets
         }
         $svg .= '<line x1="'.($x0 + $col * $n).'" y1="'.$tableTop.'" x2="'.($x0 + $col * $n).'" y2="'.$bottom.'" stroke="#000" stroke-width="0.2"/>';
         $svg .= '<line x1="8" y1="'.$tableTop.'" x2="8" y2="'.$bottom.'" stroke="#000" stroke-width="0.2"/>';
-        $svg .= '<text x="10" y="'.($bottom + 6).'" font-size="2.6">Прямоугольник — автоматический выключатель, с кружком — дифавтомат 30 мА. Щит ЩР-1 на '.$calc->panelSize.' модулей, ГЗШ и шины N, PE — в щите.</text>';
+        $svg .= '<text x="10" y="'.($bottom + 6).'" font-size="2.6">Прямоугольник — автоматический выключатель, с кружком — дифавтомат 30 мА. Щит ЩР-1 на '.$calc->panelSizeLabel.', ГЗШ и шины N, PE — в щите.</text>';
         $svg .= '</svg>';
         $svg = $this->gost($svg);
 

@@ -144,7 +144,7 @@
             <div class="kv">
                 <span class="label">Ввод</span>
                 <b>{{ $calculation->inputBreaker }} · {{ $calculation->inputCable }}</b>
-                <span class="muted">Потеря напряжения на вводе {{ $num($calculation->inputDropPercent, 2) }} %. Щит на {{ $calculation->panelSize }} модулей (нужно {{ $calculation->panelModules }} с запасом 20 %).</span>
+                <span class="muted">Потеря напряжения на вводе {{ $num($calculation->inputDropPercent, 2) }} %. Щит на {{ $calculation->panelSizeLabel }} (нужно {{ $calculation->panelModules }} с запасом 20 %).</span>
             </div>
             @if ($calculation->phaseLoadsKw !== [])
                 <div class="kv">
