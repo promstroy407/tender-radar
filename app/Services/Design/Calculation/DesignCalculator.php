@@ -279,7 +279,7 @@ class DesignCalculator
 
                 continue;
             }
-            $size = (int) ceil($count / $parts);
+            $size = max(1, (int) ceil($count / $parts));
             $floor = $bucket['items'][0][0];
             $start = $floor->id === $panelFloor->id ? [$panel->x, $panel->y] : ($this->riser($floor) ?? [$panel->x, $panel->y]);
             $ordered = $this->routeOrder(array_map(fn (array $item): DesignDevice => $item[1], $bucket['items']), $start);
