@@ -96,8 +96,8 @@ class PlanImageRenderer
 
     private function color(\GdImage $image, string $hex): int
     {
-        [$r, $g, $b] = sscanf($hex, '#%02x%02x%02x') ?? [0, 0, 0];
+        $rgb = array_map(fn (string $pair): int => max(0, min(255, (int) hexdec($pair))), str_split(substr($hex, 1, 6), 2));
 
-        return (int) imagecolorallocate($image, (int) $r, (int) $g, (int) $b);
+        return (int) imagecolorallocate($image, $rgb[0] ?? 0, $rgb[1] ?? 0, $rgb[2] ?? 0);
     }
 }

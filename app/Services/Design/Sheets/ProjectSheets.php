@@ -273,7 +273,7 @@ class ProjectSheets
         $bottom = $tableTop + count($labels) * 7 + 30;
         $svg .= '<line x1="8" y1="'.$bottom.'" x2="'.($x0 + $col * $n).'" y2="'.$bottom.'" stroke="#000" stroke-width="0.2"/>';
 
-        foreach (array_values($groups) as $i => $group) {
+        foreach ($groups as $i => $group) {
             $x = $x0 + $col * $i + $col / 2;
             $color = $this->colors->for($group->number);
             $svg .= '<line x1="'.$x.'" y1="'.$bus.'" x2="'.$x.'" y2="'.$tableTop.'" stroke="'.$color.'" stroke-width="0.6"/>';
