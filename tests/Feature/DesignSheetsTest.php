@@ -38,10 +38,6 @@ class DesignSheetsTest extends TestCase
         $this->assertStringStartsWith('%PDF', $pdf);
         // Общие данные, расчёт, схема, один план, спецификация.
         $this->assertMatchesRegularExpression('#/Type /Pages.*?/Count 5#s', $pdf);
-
-        if (getenv('SAVE_SHEETS_SAMPLE')) {
-            file_put_contents((string) getenv('SAVE_SHEETS_SAMPLE'), $pdf);
-        }
     }
 
     public function test_sheets_need_panel_and_admin(): void
