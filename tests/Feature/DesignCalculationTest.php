@@ -152,6 +152,8 @@ class DesignCalculationTest extends TestCase
         $this->assertSame(['Розетка' => 2], $groups['Розетки: спальня, 1 этаж']);
         $this->assertSame(['Розетка' => 1], $groups['Розетки: 1 этаж']);
         $this->assertCount(7, $groups);
+        // Ввод 2 + 7 дифавтоматов по 2 = 16 модулей, с запасом — 20 → щит на «24 модуля», не «24 модулей».
+        $this->assertSame('24 модуля', app(DesignCalculator::class)->calculate($project)->panelSizeLabel);
     }
 
     public function test_lighting_is_split_into_two_groups_at_least(): void
