@@ -46,12 +46,107 @@
                 <input type="text" name="name" value="{{ old('name', $project->floors->isEmpty() ? '1 этаж' : ($project->floors->count() + 1).' этаж') }}" maxlength="100" required>
             </label>
             @error('name') <p class="error">{{ $message }}</p> @enderror
-            <label>План — PDF (берётся первая страница) или картинка
+            <label>План — PDF или картинка
                 <input type="file" name="plan" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/*" required>
             </label>
             @error('plan') <p class="error">{{ $message }}</p> @enderror
+            <label>Страница PDF с планом этого этажа
+                <input type="number" name="page" value="{{ old('page', 1) }}" min="1" max="500" step="1" inputmode="numeric">
+            </label>
+            @error('page') <p class="error">{{ $message }}</p> @enderror
             <button type="submit">Загрузить план</button>
         </form>
+    </section>
+
+    @php
+        $num = fn (float $value, int $decimals = 1): string => number_format($value, $decimals, ',', ' ');
+    @endphp
+    <section class="card" id="raschet">
+        <h3 class="section-title">Расчёт</h3>
+        @error('calculation') <p class="error">{{ $message }}</p> @enderror
+        @if ($calculation->hasProblems())
+            @foreach ($calculation->problems as $problem)
+                <p class="note-hot">{{ $problem }}</p>
+            @endforeach
+        @else
+            <div class="kv">
+                <span class="label">Расчётная мощность дома</span>
+                <b>{{ $num($calculation->designKw) }} кВт · {{ $num($calculation->designCurrentA) }} А</b>
+                <span class="muted">{{ $calculation->designNorm }}. Установленная по группам — {{ $num($calculation->installedKw, 2) }} кВт.</span>
+            </div>
+            @if ($calculation->designKw > $calculation->allowedKw)
+                <p class="note-hot">Расчётная мощность {{ $num($calculation->designKw) }} кВт больше разрешённой по договору {{ $num($calculation->allowedKw) }} кВт — нужна заявка в сети на увеличение.</p>
+            @endif
+            <div class="kv">
+                <span class="label">Ввод</span>
+                <b>{{ $calculation->inputBreaker }} · {{ $calculation->inputCable }}</b>
+                <span class="muted">Потеря напряжения на вводе {{ $num($calculation->inputDropPercent, 2) }} %. Щит на {{ $calculation->panelSize }} модулей (нужно {{ $calculation->panelModules }} с запасом 20 %).</span>
+            </div>
+            @if ($calculation->phaseLoadsKw !== [])
+                <div class="kv">
+                    <span class="label">Нагрузка по фазам</span>
+                    <b>@foreach ($calculation->phaseLoadsKw as $phase => $kw){{ $phase }} — {{ $num($kw, 2) }} кВт@if (! $loop->last) · @endif @endforeach</b>
+                </div>
+            @endif
+
+            <div style="overflow-x:auto">
+                <table class="report">
+                    <thead>
+                        <tr><th>Гр.</th><th>Что питает</th><th class="num">кВт</th><th class="num">А</th><th>Аппарат</th><th>Кабель</th><th class="num">м</th><th class="num">ΔU, %</th>@if ($calculation->phaseLoadsKw !== [])<th>Фаза</th>@endif</tr>
+                    </thead>
+                    <tbody>
+                        @foreach ($calculation->groups as $group)
+                            <tr @if (! $group->ok()) style="background:var(--errbg)" @endif>
+                                <td>{{ $group->number }}</td>
+                                <td>
+                                    {{ $group->title }}@if ($group->auto) <span class="muted">· авто</span>@endif
+                                    <div class="muted">@foreach ($group->devices as $label => $n){{ $label }} — {{ $n }}@if (! $loop->last), @endif @endforeach</div>
+                                    @foreach ($group->warnings as $warning)
+                                        <p class="error">{{ $warning }}</p>
+                                    @endforeach
+                                </td>
+                                <td class="num">{{ $num($group->powerKw, 2) }}</td>
+                                <td class="num">{{ $num($group->currentA) }}</td>
+                                <td>{{ $group->breaker }}</td>
+                                <td>{{ $group->cable }}</td>
+                                <td class="num">{{ $num($group->lengthM) }}</td>
+                                <td class="num">{{ $num($group->totalDropPercent, 2) }}</td>
+                                @if ($calculation->phaseLoadsKw !== [])<td>{{ $group->phase }}</td>@endif
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
+            <p class="muted">ΔU — потеря напряжения от ввода до конца группы; допустимо: свет 3 %, прочее 4 % (СП 256.1325800.2016, п. 8.23).</p>
+
+            <h3 class="section-title">Объёмы работ</h3>
+            <table class="report">
+                <thead><tr><th>Работа</th><th>Ед.</th><th class="num">Кол-во</th></tr></thead>
+                <tbody>
+                    @foreach ($calculation->works as $work)
+                        <tr><td>{{ $work->name }}@if ($work->note !== '') <span class="muted">· {{ $work->note }}</span>@endif</td><td>{{ $work->unit }}</td><td class="num">{{ $num($work->quantity(), 0) }}</td></tr>
+                    @endforeach
+                </tbody>
+            </table>
+            <div class="between">
+                @if ($project->estimate)
+                    <a href="{{ route('calculator.show', $project->estimate) }}">Открыть последний расчёт цены</a>
+                @else
+                    <span class="muted">Цены подставит калькулятор по вашему прайсу.</span>
+                @endif
+                <form method="post" action="{{ route('design.estimate', $project) }}">
+                    @csrf
+                    <button type="submit">Передать в калькулятор</button>
+                </form>
+            </div>
+
+            <details>
+                <summary class="muted">Допущения расчёта</summary>
+                @foreach ($calculation->assumptions as $assumption)
+                    <p class="muted">{{ $assumption }}</p>
+                @endforeach
+            </details>
+        @endif
     </section>
 
     @if ($counts !== [])

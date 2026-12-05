@@ -94,6 +94,7 @@ Route::middleware('auth')->group(function (): void {
         Route::post('design', 'store')->name('design.store');
         Route::get('design/{project}', 'show')->name('design.show');
         Route::delete('design/{project}', 'destroy')->name('design.destroy');
+        Route::post('design/{project}/estimate', 'toEstimate')->name('design.estimate');
         Route::post('design/{project}/floors', 'addFloor')->name('design.floors.store');
         Route::get('design-floors/{floor}', 'editFloor')->name('design.floors.edit');
         Route::put('design-floors/{floor}/layout', 'saveLayout')->name('design.floors.layout');

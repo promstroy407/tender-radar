@@ -16,6 +16,8 @@ use App\Models\DesignDevice;
 use App\Models\DesignFloor;
 use App\Models\DesignProject;
 use App\Models\User;
+use App\Services\Design\Calculation\DesignCalculator;
+use App\Services\Design\DesignEstimateExporter;
 use App\Services\Design\DesignProjectService;
 use App\Services\Design\PlanImageException;
 use Illuminate\Contracts\View\View;
@@ -31,6 +33,8 @@ class DesignProjectController extends Controller
 {
     public function __construct(
         private readonly DesignProjectService $projects,
+        private readonly DesignCalculator $calculator,
+        private readonly DesignEstimateExporter $exporter,
     ) {}
 
     public function index(): View
@@ -53,18 +57,32 @@ class DesignProjectController extends Controller
 
     public function show(DesignProject $project): View
     {
-        $project->load(['floors.devices']);
+        $project->load(['floors.devices', 'estimate']);
 
         return view('design.show', [
             'project' => $project,
             'counts' => $this->projects->deviceCounts($project),
+            'calculation' => $this->calculator->calculate($project),
         ]);
+    }
+
+    /** «Передать в калькулятор»: объёмы работ проекта — новым расчётом по прайсу. */
+    public function toEstimate(Request $request, DesignProject $project): RedirectResponse
+    {
+        $calculation = $this->calculator->calculate($project);
+        if ($calculation->hasProblems() || $calculation->works === []) {
+            return back()->withErrors(['calculation' => 'Расчёт пока не готов: '.implode(' ', $calculation->problems)]);
+        }
+
+        $estimate = $this->exporter->export($project, $calculation, $this->user($request));
+
+        return redirect()->route('calculator.show', $estimate)->with('status', 'Объёмы проекта переданы в калькулятор — цены подставлены из прайса.');
     }
 
     public function addFloor(DesignFloorRequest $request, DesignProject $project): RedirectResponse
     {
         try {
-            $floor = $this->projects->addFloor($project, $request->floorName(), $request->plan());
+            $floor = $this->projects->addFloor($project, $request->floorName(), $request->plan(), $request->page());
         } catch (PlanImageException $e) {
             return back()->withErrors(['plan' => $e->getMessage()])->withInput();
         }
