@@ -202,8 +202,9 @@ class ProjectSheets
         $this->text($pdf, $xr + 77.5, $y0 + 36.5, 'Р', 10, 'C');
         $this->text($pdf, $xr + 92.5, $y0 + 36.5, (string) $sheet, 10, 'C');
         $this->text($pdf, $xr + 110, $y0 + 36.5, (string) $total, 10, 'C');
-        $this->fitText($pdf, $xr + 35, $y0 + 48.5, $title, 8, 66);
-        $this->fitText($pdf, $xr + 85, $y0 + 48.5, (string) $this->config->get('design.organization', ''), 9, 46);
+        $this->fitText($pdf, $xr + 35, $y0 + 48.5, $title, 8, 64);
+        // Графа организации: от xr+70 до правого края (50 мм), центр — xr+95.
+        $this->fitText($pdf, $xr + 95, $y0 + 48.5, (string) $this->config->get('design.organization', ''), 9, 46);
     }
 
     /**
