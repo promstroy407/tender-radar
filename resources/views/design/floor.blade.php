@@ -89,6 +89,7 @@
                 <button type="button" class="secondary small" id="zoom-out" aria-label="Отдалить">−</button>
                 <button type="button" class="secondary small" id="zoom-in" aria-label="Приблизить">+</button>
                 <button type="button" class="secondary small" id="zoom-fit">Весь план</button>
+                <button type="button" class="secondary small" id="routes-toggle" aria-pressed="true">Трассы</button>
                 <button type="button" class="small" id="save" @disabled(! $floor->hasScale())>Сохранить</button>
             </div>
 
@@ -118,6 +119,7 @@
                 <svg id="plan" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ $floor->image_width }} {{ $floor->image_height }}" preserveAspectRatio="xMidYMid meet">
                     <image href="{{ route('design.floors.image', $floor) }}?v={{ $floor->updated_at?->timestamp }}" x="0" y="0" width="{{ $floor->image_width }}" height="{{ $floor->image_height }}"/>
                     <g id="frame-layer"></g>
+                    <g id="route-layer"></g>
                     <g id="device-layer"></g>
                 </svg>
             </div>
@@ -152,7 +154,11 @@
     const hint = document.getElementById('hint');
     const frameForm = document.getElementById('frame-form');
     const NS = 'http://www.w3.org/2000/svg';
-    const colors = ['#b8860b','#1565c0','#6a1b9a','#2e7d32','#c62828','#ef6c00','#00838f','#283593','#558b2f','#ad1457','#00695c','#4527a0','#9e2a52'];
+    const colors = @json($groupColors);
+    // Трассы групп по последней сохранённой расстановке (считает сервер); после правок — до сохранения скрыты.
+    const routes = @json($routes);
+    const routeLayer = document.getElementById('route-layer');
+    let showRoutes = true;
     const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
     // Сколько единиц плана в одном пикселе экрана — значки рисуются постоянного экранного размера.
@@ -196,6 +202,22 @@
                 t.textContent = fmt(f.l) + ' × ' + fmt(f.b) + ' мм';
                 frameLayer.append(t);
             }
+        }
+        routeLayer.replaceChildren();
+        if (showRoutes && !state.dirty && !state.framing) {
+            routes.forEach((r) => {
+                const pts = [];
+                r.points.forEach((p, i) => {
+                    const prev = r.points[i - 1];
+                    if (prev && prev[0] !== p[0] && prev[1] !== p[1]) pts.push(p[0] + ',' + prev[1]);
+                    pts.push(p[0] + ',' + p[1]);
+                });
+                routeLayer.append(el('polyline', { points: pts.join(' '), fill: 'none', stroke: r.color, 'stroke-width': 2.5 * u, 'stroke-opacity': 0.85, 'stroke-linejoin': 'round' }));
+                const s0 = r.points[1] || r.points[0];
+                const label = el('text', { x: s0[0] + 12 * u, y: s0[1] - 12 * u, 'font-size': 11 * u, 'font-family': 'sans-serif', 'font-weight': 700, fill: r.color });
+                label.textContent = 'гр.' + r.group;
+                routeLayer.append(label);
+            });
         }
         layer.replaceChildren();
         state.devices.forEach((d, i) => {
@@ -253,6 +275,11 @@
     document.getElementById('zoom-in').addEventListener('click', () => { const c = center(); zoomAt(1.4, c.x, c.y); });
     document.getElementById('zoom-out').addEventListener('click', () => { const c = center(); zoomAt(1 / 1.4, c.x, c.y); });
     document.getElementById('zoom-fit').addEventListener('click', fit);
+    document.getElementById('routes-toggle').addEventListener('click', (e) => {
+        showRoutes = !showRoutes;
+        e.currentTarget.setAttribute('aria-pressed', String(showRoutes));
+        render();
+    });
     window.addEventListener('resize', render);
 
     const setTool = (tool) => {
@@ -415,7 +442,10 @@
                 return;
             }
             state.dirty = false;
-            setHint('Сохранено: ' + data.saved + ' устройств. Когда расставите все этажи — «К проекту и расчёту» вверху: там группы, кабели, работы и материалы.');
+            setHint('Сохранено: ' + data.saved + ' устройств. Пересчитываю трассы…');
+            // Трассы и группы считает сервер — перезагружаем страницу с тем же приближением.
+            try { sessionStorage.setItem('floor-view-{{ $floor->id }}', JSON.stringify(state.view)); } catch (e) {}
+            window.location.reload();
         } catch (err) {
             setHint('Нет связи с сервером — расстановка не сохранена, попробуйте ещё раз.');
         } finally {
@@ -425,8 +455,12 @@
     document.getElementById('save').addEventListener('click', save);
     window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
-    // Если рамка уже есть — сразу приближаем к дому.
-    if (savedFrame) {
+    // Если рамка уже есть — сразу приближаем к дому; после сохранения — то же приближение, что было.
+    let restored = null;
+    try { restored = JSON.parse(sessionStorage.getItem('floor-view-{{ $floor->id }}') || 'null'); sessionStorage.removeItem('floor-view-{{ $floor->id }}'); } catch (e) {}
+    if (restored && restored.w > 0) {
+        state.view = restored;
+    } else if (savedFrame) {
         const m = Math.max(savedFrame.w, savedFrame.h) * 0.08;
         state.view = { x: savedFrame.x - m, y: savedFrame.y - m, w: savedFrame.w + 2 * m, h: savedFrame.h + 2 * m };
     }

@@ -75,8 +75,9 @@ class DesignCalculationTest extends TestCase
 
         $works = $this->works($calc->works);
         $this->assertSame(1.0, $works['Сборка и установка щита ЩР-1 на 12 модулей']);
-        $this->assertSame(2.0, $works['Установка автоматического выключателя']);
-        $this->assertSame(2.0, $works['Установка УЗО и дифавтоматов']);
+        // Установка автоматов и дифавтоматов — в сборке щита (владелец 05.12).
+        $this->assertArrayNotHasKey('Установка автоматического выключателя', $works);
+        $this->assertArrayNotHasKey('Установка УЗО и дифавтоматов', $works);
         $this->assertSame(9.0, $works['Прокладка кабеля ВВГнг(А)-LS 3×1,5 на скобах по стене под штукатурку']);
         $this->assertSame(21.0, $works['Прокладка кабеля ВВГнг(А)-LS 3×2,5 на скобах по стене под штукатурку']);
         $this->assertSame(12.0, $works['Прокладка кабеля ВВГнг(А)-LS 3×6 открыто (ввод от ЩУ)']);
@@ -85,6 +86,29 @@ class DesignCalculationTest extends TestCase
         $this->assertSame(1.0, $works['Установка выключателя одноклавишного']);
         $this->assertSame(2.0, $works['Установка потолочного светильника']);
         $this->assertArrayNotHasKey('Штробление стен под кабель', $works);
+    }
+
+    public function test_many_sockets_are_split_into_groups_of_six_neighbours(): void
+    {
+        $project = DesignProject::factory()->create();
+        $floor = $this->floor($project, 1);
+        $this->device($floor, DeviceKind::Panel, 0, 0);
+        // 14 розеток по линии: ближние к щиту — в первой группе, дальние — в последней.
+        for ($i = 1; $i <= 14; $i++) {
+            $this->device($floor, DeviceKind::Socket, $i * 50, 0);
+        }
+
+        $calc = app(DesignCalculator::class)->calculate($project);
+
+        $sockets = array_values(array_filter($calc->groups, fn ($g) => str_starts_with($g->title, 'Розетки')));
+        $this->assertCount(3, $sockets);
+        $this->assertSame(['Розетка' => 6], $sockets[0]->devices);
+        $this->assertSame(['Розетка' => 2], $sockets[2]->devices);
+        $this->assertSame('Розетки: 1 этаж (1 из 3)', $sockets[0]->title);
+        // Сечение не раздувается: короткие группы — 3×2,5.
+        $this->assertSame('ВВГнг(А)-LS 3×2,5', $sockets[2]->cable);
+        // Трасса для чертежа: от щита через 6 ближних розеток.
+        $this->assertSame([[0, 0], [50, 0], [100, 0], [150, 0], [200, 0], [250, 0], [300, 0]], $sockets[0]->routes[$floor->id]);
     }
 
     public function test_repair_adds_chasing_and_cable_in_chase(): void
@@ -192,6 +216,21 @@ class DesignCalculationTest extends TestCase
         // 1,5 в щите + 3 м между этажами + щит→стояк 2 м × 1,15 + стояк→светильник 2 м × 1,15 + опуск 0,5.
         $this->assertSame(9.6, $group->lengthM);
         $this->assertSame('Освещение: 2 этаж', $group->title);
+    }
+
+    public function test_routes_are_drawn_on_plan(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $project = $this->houseWithLayout();
+        $floor = $project->floors()->firstOrFail();
+
+        // Свет (группа 1): щит (0,0) → светильник (100,0) → светильник (200,0) → выключатель (100,100);
+        // между точками не на одной линии — угол под прямым углом.
+        $this->actingAs($admin)->get('/design/'.$project->id)->assertOk()
+            ->assertSee('<polyline points="0,0 100,0 200,0 100,0 100,100"', false);
+        $this->actingAs($admin)->get('/design-floors/'.$floor->id)->assertOk()
+            ->assertSee('Трассы')
+            ->assertSee('"points":[[0,0],[100,0],[200,0],[100,100]]', false);
     }
 
     public function test_page_shows_calculation_and_sends_works_to_calculator(): void

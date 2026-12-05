@@ -72,6 +72,12 @@ class DesignCalculator
     /** Шаг крепления кабеля к стене под штукатурку, м. */
     private const float CLIP_STEP_M = 0.4;
 
+    /** Автогруппа розеток — не больше 6 соседних розеток (как в ручном проекте 03.12). */
+    private const int SOCKETS_PER_GROUP = 6;
+
+    /** Автогруппа света — не больше 20 точек (светильники и выключатели). */
+    private const int LIGHT_POINTS_PER_GROUP = 20;
+
     /**
      * Сколько кабеля спускается по стене к устройству от трассы, м.
      *
@@ -200,7 +206,8 @@ class DesignCalculator
 
     /**
      * Собирает группы: номер группы из расстановки; без номера — автоматически
-     * (свет этажа, розетки этажа, наружный свет, каждый силовой вывод и розетка IP44 отдельно).
+     * (свет этажа, розетки этажа по 6 соседних, наружный свет, каждый силовой вывод и
+     * розетка IP44 отдельно).
      *
      * @param  list<DesignFloor>  $floors
      * @return list<GroupResult>
@@ -229,6 +236,8 @@ class DesignCalculator
             }
         }
 
+        $buckets = $this->splitAutoBuckets($buckets, $panel, $panelFloor);
+
         $next = 0;
         foreach ($buckets as $bucket) {
             $next = max($next, (int) $bucket['number']);
@@ -242,6 +251,75 @@ class DesignCalculator
         usort($results, fn (GroupResult $a, GroupResult $b): int => $a->number <=> $b->number);
 
         return $results;
+    }
+
+    /**
+     * Большие автогруппы делятся на части: точки идут по трассе от щита (стояка) к ближайшей,
+     * и каждые 6 розеток (20 точек света) подряд — отдельная группа, т. е. соседние вместе.
+     *
+     * @param  array<string, array{number: int|null, title: string, auto: bool, items: list<array{0: DesignFloor, 1: DesignDevice}>}>  $buckets
+     * @return array<string, array{number: int|null, title: string, auto: bool, items: list<array{0: DesignFloor, 1: DesignDevice}>}>
+     */
+    private function splitAutoBuckets(array $buckets, DesignDevice $panel, DesignFloor $panelFloor): array
+    {
+        $result = [];
+        foreach ($buckets as $key => $bucket) {
+            $size = match (true) {
+                ! $bucket['auto'] => null,
+                str_starts_with($key, 'sockets-') => self::SOCKETS_PER_GROUP,
+                str_starts_with($key, 'light-') => self::LIGHT_POINTS_PER_GROUP,
+                default => null,
+            };
+            if ($size === null || count($bucket['items']) <= $size) {
+                $result[$key] = $bucket;
+
+                continue;
+            }
+            $floor = $bucket['items'][0][0];
+            $start = $floor->id === $panelFloor->id ? [$panel->x, $panel->y] : ($this->riser($floor) ?? [$panel->x, $panel->y]);
+            $ordered = $this->routeOrder(array_map(fn (array $item): DesignDevice => $item[1], $bucket['items']), $start);
+            $chunks = array_chunk($ordered, $size);
+            foreach ($chunks as $i => $chunk) {
+                $result[$key.'-'.$i] = [
+                    'number' => null,
+                    'title' => $bucket['title'].' ('.($i + 1).' из '.count($chunks).')',
+                    'auto' => true,
+                    'items' => array_map(fn (DesignDevice $device): array => [$floor, $device], $chunk),
+                ];
+            }
+        }
+
+        return $result;
+    }
+
+    /**
+     * Порядок обхода: от начала к ближайшей точке под прямыми углами, от неё — к следующей.
+     *
+     * @param  list<DesignDevice>  $devices
+     * @param  array{0: int, 1: int}  $start
+     * @return list<DesignDevice>
+     */
+    private function routeOrder(array $devices, array $start): array
+    {
+        $ordered = [];
+        $point = $start;
+        $left = $devices;
+        while ($left !== []) {
+            $best = 0;
+            $bestDistance = PHP_INT_MAX;
+            foreach ($left as $i => $device) {
+                $distance = $this->manhattan($point, [$device->x, $device->y]);
+                if ($distance < $bestDistance) {
+                    $best = $i;
+                    $bestDistance = $distance;
+                }
+            }
+            $ordered[] = $left[$best];
+            $point = [$left[$best]->x, $left[$best]->y];
+            array_splice($left, $best, 1);
+        }
+
+        return $ordered;
     }
 
     /**
@@ -288,7 +366,7 @@ class DesignCalculator
         $breakerA = $this->breakerFor($current, $kind->minBreakerA());
         $section = $this->sectionFor($breakerA, $kind->minSectionMm2());
 
-        [$length, $lengthWarnings] = $this->length($items, $panel, $panelFloor, $floors);
+        [$length, $lengthWarnings, $routes] = $this->length($items, $panel, $panelFloor, $floors);
         $warnings = [...$warnings, ...$lengthWarnings];
 
         $drop = $this->drop($length, $current, $section, $threePhase);
@@ -328,6 +406,7 @@ class DesignCalculator
             totalDropPercent: round($drop + $inputDrop, 2),
             phase: $threePhase ? 'L1–L3' : null,
             warnings: $warnings,
+            routes: $routes,
         );
     }
 
@@ -348,7 +427,7 @@ class DesignCalculator
      *
      * @param  list<array{0: DesignFloor, 1: DesignDevice}>  $items
      * @param  list<DesignFloor>  $floors
-     * @return array{0: float, 1: list<string>}
+     * @return array{0: float, 1: list<string>, 2: array<int, list<array{0: int, 1: int}>>}
      */
     private function length(array $items, DesignDevice $panel, DesignFloor $panelFloor, array $floors): array
     {
@@ -360,6 +439,7 @@ class DesignCalculator
         }
 
         $total = self::PANEL_TAIL_M;
+        $routes = [];
         foreach ($byFloor as $part) {
             $floor = $part['floor'];
             $mm = (float) $floor->mmPerPixel();
@@ -380,26 +460,19 @@ class DesignCalculator
 
             $route = 0.0;
             $point = $start;
-            $left = $part['devices'];
-            while ($left !== []) {
-                $best = 0;
-                $bestDistance = PHP_INT_MAX;
-                foreach ($left as $i => $device) {
-                    $distance = $this->manhattan($point, [$device->x, $device->y]);
-                    if ($distance < $bestDistance) {
-                        $best = $i;
-                        $bestDistance = $distance;
-                    }
-                }
-                $route += $bestDistance;
-                $point = [$left[$best]->x, $left[$best]->y];
-                $total += self::DROP_M[$left[$best]->kind->value] ?? 0.0;
-                array_splice($left, $best, 1);
+            $points = [$start];
+            foreach ($this->routeOrder($part['devices'], $start) as $device) {
+                $next = [$device->x, $device->y];
+                $route += $this->manhattan($point, $next);
+                $total += self::DROP_M[$device->kind->value] ?? 0.0;
+                $points[] = $next;
+                $point = $next;
             }
+            $routes[$floor->id] = $points;
             $total += $route * $mm / 1000 * self::ROUTE_MARGIN;
         }
 
-        return [$total, $warnings];
+        return [$total, $warnings, $routes];
     }
 
     /** @return array{0: int, 1: int}|null */
@@ -528,25 +601,17 @@ class DesignCalculator
         $count = fn (DeviceKind ...$kinds): int => $this->countDevices($project, ...$kinds);
         $repair = $project->mounting === MountingMethod::Repair;
 
-        $breakers = 1;
-        $rcds = 0;
         $cable = [];
         $hidden = 0.0;
         foreach ($groups as $group) {
-            if ($group->kind->needsRcd()) {
-                $rcds++;
-            } else {
-                $breakers++;
-            }
             $cable[$group->cable] = ($cable[$group->cable] ?? 0.0) + $group->lengthM;
             $hidden += $group->hiddenLengthM;
         }
         ksort($cable);
 
+        // Установка автоматов и дифавтоматов входит в сборку щита (решение владельца 05.12.2026).
         $lines = [
-            new WorkLine('Сборка и установка щита ЩР-1 на '.$panelSize.' модулей', 'компл', 1000, 'ГЗШ — в щите'),
-            new WorkLine('Установка автоматического выключателя', 'шт', $breakers * 1000, 'вводной и групповые'),
-            new WorkLine('Установка УЗО и дифавтоматов', 'шт', $rcds * 1000),
+            new WorkLine('Сборка и установка щита ЩР-1 на '.$panelSize.' модулей', 'компл', 1000, 'с автоматами, дифавтоматами и ГЗШ'),
         ];
         if ($repair) {
             $lines[] = new WorkLine('Штробление стен под кабель', 'м', (int) ceil($hidden) * 1000, 'по длине кабеля в штрабе');
