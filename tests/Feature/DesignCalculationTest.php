@@ -14,6 +14,7 @@ use App\Models\DesignFloor;
 use App\Models\DesignProject;
 use App\Models\Estimate;
 use App\Models\PriceItem;
+use App\Models\Region;
 use App\Models\User;
 use App\Services\Design\Calculation\DesignCalculator;
 use App\Services\Design\Calculation\GroupKind;
@@ -200,6 +201,7 @@ class DesignCalculationTest extends TestCase
     public function test_page_shows_calculation_and_sends_works_to_calculator(): void
     {
         $admin = User::factory()->admin()->create();
+        Region::factory()->create(['code' => '12', 'name' => 'Республика Марий Эл']);
         $project = $this->houseWithLayout();
         $item = PriceItem::factory()->create([
             'section' => PriceSection::Electric,

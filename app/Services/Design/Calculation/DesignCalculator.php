@@ -183,7 +183,8 @@ class DesignCalculator
      */
     private function powerDevices(DesignFloor $floor): array
     {
-        return array_values($floor->devices->filter(
+        // По порядку расстановки: от него зависят номера автоматических групп.
+        return array_values($floor->devices->sortBy('id')->filter(
             fn (DesignDevice $device): bool => ! in_array($device->kind, [DeviceKind::Panel, DeviceKind::Riser], true)
                 && ! $device->kind->isLowCurrent(),
         )->all());
