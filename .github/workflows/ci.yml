@@ -58,6 +58,16 @@ jobs:
 
       - name: Тесты
         run: php artisan test
+        env:
+          SAVE_SHEETS_SAMPLE: ${{ github.workspace }}/sheets-sample.pdf
+
+      - name: Образец листов (временно)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sheets-sample
+          path: sheets-sample.pdf
+          if-no-files-found: ignore
 
   # Зелёный коммит из main переносится в ветку production, откуда его забирает сервер.
   promote:
