@@ -7,6 +7,7 @@ namespace App\Services\Materials;
 use App\Enums\MaterialStore;
 use App\Models\Material;
 use App\Models\MaterialOffer;
+use Illuminate\Support\Carbon;
 
 /**
  * Какой ценой считать материал: первый магазин по приоритету, где цена есть
@@ -23,7 +24,7 @@ class MaterialPricing
             $offer = $material->offers->first(fn (MaterialOffer $offer): bool => $offer->store === $store);
             $unit = $offer?->unitPriceKopecks();
             if ($offer !== null && $unit !== null) {
-                $stale = $offer->priced_at === null || $offer->priced_at->lt(\Illuminate\Support\Carbon::now()->subDays(self::STALE_DAYS));
+                $stale = $offer->priced_at === null || $offer->priced_at->lt(Carbon::now()->subDays(self::STALE_DAYS));
 
                 return new MaterialPrice($unit, $store->label(), $offer, $stale);
             }
