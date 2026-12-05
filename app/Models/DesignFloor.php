@@ -63,7 +63,8 @@ class DesignFloor extends Model
      */
     public function devices(): HasMany
     {
-        return $this->hasMany(DesignDevice::class);
+        // По порядку расстановки: от него зависят номера автоматических групп в расчёте.
+        return $this->hasMany(DesignDevice::class)->orderBy('id');
     }
 
     public function hasScale(): bool

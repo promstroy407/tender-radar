@@ -14,6 +14,7 @@ enum DeviceKind: string
     case LampOutdoor = 'lamp_outdoor';
     case Panel = 'panel';
     case PowerOutlet = 'power_outlet';
+    case Stove = 'stove';
     case Riser = 'riser';
     case Lan = 'lan';
     case Camera = 'camera';
@@ -28,7 +29,8 @@ enum DeviceKind: string
             self::Lamp => 'Светильник',
             self::LampOutdoor => 'Наружный светильник',
             self::Panel => 'Щит',
-            self::PowerOutlet => 'Силовой вывод (котёл, плита, бойлер)',
+            self::PowerOutlet => 'Силовой вывод (котёл, бойлер, насос)',
+            self::Stove => 'Электроплита',
             self::Riser => 'Стояк между этажами',
             self::Lan => 'Интернет-розетка',
             self::Camera => 'Камера видеонаблюдения',
@@ -47,6 +49,7 @@ enum DeviceKind: string
             self::LampOutdoor => 'СН',
             self::Panel => 'ЩР',
             self::PowerOutlet => 'СВ',
+            self::Stove => 'ЭП',
             self::Riser => 'СТ',
             self::Lan => 'LAN',
             self::Camera => 'К',

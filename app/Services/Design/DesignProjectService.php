@@ -33,10 +33,10 @@ class DesignProjectService
         return DesignProject::query()->create($data + ['user_id' => $user->id]);
     }
 
-    public function addFloor(DesignProject $project, string $name, UploadedFile $plan): DesignFloor
+    public function addFloor(DesignProject $project, string $name, UploadedFile $plan, int $page = 1): DesignFloor
     {
         $source = (string) $plan->getRealPath();
-        $image = $this->converter->prepare($source, (string) $plan->getClientOriginalExtension());
+        $image = $this->converter->prepare($source, (string) $plan->getClientOriginalExtension(), $page);
 
         $path = $this->folder($project).'/'.Str::uuid()->toString().'.'.$image['extension'];
         $stream = fopen($image['path'], 'rb');
