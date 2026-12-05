@@ -12,8 +12,6 @@ use App\Models\DesignFloor;
 use App\Models\DesignProject;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Http\UploadedFile;
-use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -72,29 +70,35 @@ class DesignProjectTest extends TestCase
         $this->assertSame(0, DesignProject::query()->count());
     }
 
-    public function test_plan_image_is_uploaded_and_shown(): void
+    public function test_floor_without_plan_is_a_house_rectangle(): void
     {
         $admin = User::factory()->admin()->create();
         $project = DesignProject::factory()->create();
 
-        $this->actingAs($admin)->post('/design/'.$project->id.'/floors', [
+        $this->actingAs($admin)->post('/design/'.$project->id.'/blank-floors', [
             'name' => '1 этаж',
-            'plan' => UploadedFile::fake()->image('plan.png', 800, 600),
+            'length_mm' => '10250',
+            'width_mm' => '7740',
         ])->assertRedirect();
 
         $floor = DesignFloor::query()->sole();
-        $this->assertSame(800, $floor->image_width);
-        $this->assertSame(600, $floor->image_height);
-        $this->assertSame(1, $floor->position);
-        $this->assertFalse($floor->hasScale());
+        // 1 px = 10 мм, поле 60 px: 1025 + 120 на 774 + 120.
+        $this->assertSame(1145, $floor->image_width);
+        $this->assertSame(894, $floor->image_height);
+        $this->assertSame(60, $floor->frame_x);
+        $this->assertSame(1025, $floor->frame_w);
+        $this->assertSame(10.0, $floor->mmPerPixel());
         Storage::disk('local')->assertExists($floor->image_path);
         $this->assertStringStartsWith('design/'.$project->id.'/', $floor->image_path);
 
         $this->actingAs($admin)->get('/design-floors/'.$floor->id.'/image')->assertOk();
         $this->actingAs($admin)->get('/design-floors/'.$floor->id)->assertOk()
-            ->assertSee('Масштаб')->assertSee('Розетка')
+            ->assertSee('Рамка и размеры')->assertSee('Розетка')->assertSee('10 250 × 7 740 мм', false)
             // Слаботочка выключена в проекте — её нет в палитре.
             ->assertDontSee('Камера видеонаблюдения');
+        $this->actingAs($admin)->get('/design/'.$project->id)->assertOk()
+            ->assertSee('дом 10 250 × 7 740 мм', false)
+            ->assertDontSee('план одного этажа картинкой');
     }
 
     public function test_low_current_kinds_appear_when_customer_wants_them(): void
@@ -105,29 +109,60 @@ class DesignProjectTest extends TestCase
         $this->actingAs($admin)->get('/design-floors/'.$floor->id)->assertOk()->assertSee('Камера видеонаблюдения');
     }
 
-    public function test_broken_pdf_gives_clear_message(): void
+    public function test_house_size_is_validated(): void
     {
-        Process::fake(['*pdftoppm*' => Process::result('', 'Syntax Error', 1)]);
         $admin = User::factory()->admin()->create();
         $project = DesignProject::factory()->create();
 
-        $this->actingAs($admin)->from('/design/'.$project->id)->post('/design/'.$project->id.'/floors', [
-            'name' => '1 этаж',
-            'plan' => UploadedFile::fake()->create('plan.pdf', 100, 'application/pdf'),
-        ])->assertRedirect('/design/'.$project->id)->assertSessionHasErrors('plan');
+        $this->actingAs($admin)->post('/design/'.$project->id.'/blank-floors', [
+            'name' => '',
+            'length_mm' => '10,25',
+            'width_mm' => '7',
+        ])->assertSessionHasErrors(['name', 'length_mm', 'width_mm']);
 
         $this->assertSame(0, DesignFloor::query()->count());
     }
 
-    public function test_plan_must_be_pdf_or_image(): void
+    public function test_house_frame_crops_plan_and_moves_devices(): void
     {
         $admin = User::factory()->admin()->create();
-        $project = DesignProject::factory()->create();
+        $floor = $this->floorWithImage(2000, 1000);
+        $inside = DesignDevice::factory()->for($floor, 'floor')->create(['x' => 300, 'y' => 250]);
+        $outside = DesignDevice::factory()->for($floor, 'floor')->create(['x' => 1800, 'y' => 900]);
 
-        $this->actingAs($admin)->post('/design/'.$project->id.'/floors', [
-            'name' => '1 этаж',
-            'plan' => UploadedFile::fake()->create('plan.exe', 10),
-        ])->assertSessionHasErrors('plan');
+        $this->actingAs($admin)->get('/design-floors/'.$floor->id)->assertOk()->assertSee('Обвести дом');
+
+        $this->actingAs($admin)->put('/design-floors/'.$floor->id.'/frame', [
+            'x' => 200, 'y' => 150, 'w' => 500, 'h' => 400,
+            'length_mm' => 10000, 'width_mm' => 8000,
+        ])->assertRedirect('/design-floors/'.$floor->id);
+
+        $floor->refresh();
+        // Поле — 8 % от 500 = 40 px: обрезка с (160, 110) до (740, 590).
+        $this->assertSame(580, $floor->image_width);
+        $this->assertSame(480, $floor->image_height);
+        $this->assertSame(40, $floor->frame_x);
+        $this->assertSame(40, $floor->frame_y);
+        $this->assertSame(20.0, $floor->mmPerPixel());
+        $this->assertSame([580, 480], array_slice(getimagesize(Storage::disk('local')->path($floor->image_path)) ?: [], 0, 2));
+        $this->assertSame([140, 140], [$inside->fresh()?->x, $inside->fresh()?->y]);
+        $this->assertNull($outside->fresh());
+    }
+
+    public function test_house_frame_must_fit_plan(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $floor = $this->floorWithImage(1000, 800);
+
+        $this->actingAs($admin)->put('/design-floors/'.$floor->id.'/frame', [
+            'x' => 900, 'y' => 0, 'w' => 500, 'h' => 10,
+            'length_mm' => 500, 'width_mm' => '',
+        ])->assertSessionHasErrors(['w', 'h', 'length_mm', 'width_mm']);
+
+        $this->actingAs(User::factory()->create())->put('/design-floors/'.$floor->id.'/frame', [
+            'x' => 0, 'y' => 0, 'w' => 500, 'h' => 500, 'length_mm' => 10000, 'width_mm' => 10000,
+        ])->assertForbidden();
+        $this->assertFalse($floor->fresh()?->hasScale());
     }
 
     public function test_layout_is_saved_and_replaced(): void
@@ -137,8 +172,6 @@ class DesignProjectTest extends TestCase
         DesignDevice::factory()->for($floor, 'floor')->count(3)->create();
 
         $this->actingAs($admin)->putJson('/design-floors/'.$floor->id.'/layout', [
-            'scale_px' => 600,
-            'scale_mm' => 6000,
             'devices' => [
                 ['kind' => 'socket', 'x' => 100, 'y' => 200, 'group' => 5],
                 ['kind' => 'lamp', 'x' => 1000, 'y' => 800, 'group' => null],
@@ -146,7 +179,6 @@ class DesignProjectTest extends TestCase
         ])->assertOk()->assertJson(['saved' => 2]);
 
         $floor->refresh();
-        $this->assertSame(10.0, $floor->mmPerPixel());
         $this->assertSame(2, $floor->devices()->count());
         $first = $floor->devices()->orderBy('id')->firstOrFail();
         $last = $floor->devices()->orderByDesc('id')->firstOrFail();
@@ -161,13 +193,12 @@ class DesignProjectTest extends TestCase
         $floor = DesignFloor::factory()->create(['image_width' => 1000, 'image_height' => 800]);
 
         $this->actingAs($admin)->putJson('/design-floors/'.$floor->id.'/layout', [
-            'scale_px' => 600,
             'devices' => [
                 ['kind' => 'toaster', 'x' => 100, 'y' => 200],
                 ['kind' => 'socket', 'x' => 1001, 'y' => -1, 'group' => 100],
             ],
         ])->assertUnprocessable()->assertJsonValidationErrors([
-            'scale_mm', 'devices.0.kind', 'devices.1.x', 'devices.1.y', 'devices.1.group',
+            'devices.0.kind', 'devices.1.x', 'devices.1.y', 'devices.1.group',
         ]);
 
         $this->actingAs(User::factory()->create())->putJson('/design-floors/'.$floor->id.'/layout', ['devices' => []])
@@ -178,9 +209,10 @@ class DesignProjectTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
         $project = DesignProject::factory()->create();
-        $this->actingAs($admin)->post('/design/'.$project->id.'/floors', [
+        $this->actingAs($admin)->post('/design/'.$project->id.'/blank-floors', [
             'name' => '1 этаж',
-            'plan' => UploadedFile::fake()->image('plan.jpg', 300, 200),
+            'length_mm' => 9000,
+            'width_mm' => 6000,
         ]);
         $path = DesignFloor::query()->sole()->image_path;
         Storage::disk('local')->assertExists($path);
@@ -190,6 +222,22 @@ class DesignProjectTest extends TestCase
         Storage::disk('local')->assertMissing($path);
         $this->assertSame(0, DesignProject::query()->count());
         $this->assertSame(0, DesignFloor::query()->count());
+    }
+
+    /**
+     * Этаж с настоящей картинкой плана на диске, ещё без рамки.
+     *
+     * @param  positive-int  $width
+     * @param  positive-int  $height
+     */
+    private function floorWithImage(int $width, int $height): DesignFloor
+    {
+        $image = imagecreatetruecolor($width, $height);
+        ob_start();
+        imagepng($image);
+        Storage::disk('local')->put('design/test/plan.png', (string) ob_get_clean());
+
+        return DesignFloor::factory()->create(['image_path' => 'design/test/plan.png', 'image_width' => $width, 'image_height' => $height]);
     }
 
     /**

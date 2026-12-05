@@ -108,7 +108,7 @@ class DesignCalculator
         }
         foreach ($floors as $floor) {
             if (! $floor->hasScale() && $this->powerDevices($floor) !== []) {
-                $problems[] = 'Этаж «'.$floor->name.'»: задайте масштаб — без него не посчитать метры кабеля.';
+                $problems[] = 'Этаж «'.$floor->name.'»: обведите дом рамкой и впишите его длину и ширину — без них не посчитать метры кабеля.';
             }
         }
 

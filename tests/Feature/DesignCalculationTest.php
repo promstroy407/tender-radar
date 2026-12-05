@@ -172,9 +172,9 @@ class DesignCalculationTest extends TestCase
         $this->assertStringContainsString('Поставьте на план щит', implode(' ', $calc->problems));
         $this->assertSame([], $calc->works);
 
-        $floor->update(['scale_px' => null, 'scale_mm' => null]);
+        $floor->update(['frame_w' => null, 'length_mm' => null]);
         $calc = app(DesignCalculator::class)->calculate($project->fresh() ?? $project);
-        $this->assertStringContainsString('задайте масштаб', implode(' ', $calc->problems));
+        $this->assertStringContainsString('обведите дом рамкой', implode(' ', $calc->problems));
     }
 
     public function test_second_floor_cable_goes_through_risers(): void
