@@ -6,11 +6,13 @@ namespace App\Services\Design\Calculation;
 
 use App\Enums\DeviceKind;
 use App\Enums\MountingMethod;
+use App\Enums\RoomKind;
 use App\Enums\StoveType;
 use App\Enums\SupplyPhases;
 use App\Models\DesignDevice;
 use App\Models\DesignFloor;
 use App\Models\DesignProject;
+use App\Models\DesignRoom;
 
 /**
  * Расчёт проекта по расстановке (этап 2 раздела «Проект»): группы, нагрузки,
@@ -90,7 +92,7 @@ class DesignCalculator
 
     public function calculate(DesignProject $project): ProjectCalculation
     {
-        $project->loadMissing('floors.devices');
+        $project->loadMissing(['floors.devices', 'floors.rooms']);
         $floors = $project->floors->values();
         $threePhaseSupply = $project->phases === SupplyPhases::Three;
         $problems = [];
@@ -225,8 +227,7 @@ class DesignCalculator
                     [$key, $title] = match ($device->kind) {
                         DeviceKind::Lamp, DeviceKind::Switch => ['light-'.$floor->id, 'Освещение: '.$floor->name],
                         DeviceKind::LampOutdoor => ['outdoor', 'Наружное освещение'],
-                        DeviceKind::Socket => ['sockets-'.$floor->id, 'Розетки: '.$floor->name],
-                        DeviceKind::SocketIp44 => ['dev-'.$device->id, 'Розетка IP44: '.$floor->name],
+                        DeviceKind::Socket, DeviceKind::SocketIp44 => $this->socketBucket($floor, $device),
                         DeviceKind::Stove => ['dev-'.$device->id, 'Электроплита'],
                         default => ['dev-'.$device->id, 'Силовой вывод: '.$floor->name],
                     };
@@ -264,17 +265,21 @@ class DesignCalculator
     {
         $result = [];
         foreach ($buckets as $key => $bucket) {
-            $size = match (true) {
-                ! $bucket['auto'] => null,
-                str_starts_with($key, 'sockets-') => self::SOCKETS_PER_GROUP,
-                str_starts_with($key, 'light-') => self::LIGHT_POINTS_PER_GROUP,
-                default => null,
+            $count = count($bucket['items']);
+            // На сколько групп делить: кухня — на 3, остальное — по 6 розеток (20 точек света), поровну.
+            $parts = match (true) {
+                ! $bucket['auto'] => 1,
+                str_starts_with($key, 'kitchen-') => min((int) RoomKind::Kitchen->socketGroups(), $count),
+                str_starts_with($key, 'sockets-') => (int) ceil($count / self::SOCKETS_PER_GROUP),
+                str_starts_with($key, 'light-') => (int) ceil($count / self::LIGHT_POINTS_PER_GROUP),
+                default => 1,
             };
-            if ($size === null || count($bucket['items']) <= $size) {
+            if ($parts <= 1) {
                 $result[$key] = $bucket;
 
                 continue;
             }
+            $size = (int) ceil($count / $parts);
             $floor = $bucket['items'][0][0];
             $start = $floor->id === $panelFloor->id ? [$panel->x, $panel->y] : ($this->riser($floor) ?? [$panel->x, $panel->y]);
             $ordered = $this->routeOrder(array_map(fn (array $item): DesignDevice => $item[1], $bucket['items']), $start);
@@ -290,6 +295,30 @@ class DesignCalculator
         }
 
         return $result;
+    }
+
+    /**
+     * Розеточная автогруппа по комнате (владелец 05.12): кухня — своя (потом делится на 3),
+     * санузел, спальня, кабинет — каждая комната своя, гостиная с прихожей — одна на этаж.
+     * Вне размеченных комнат: розетки — по соседству, розетка IP44 — своей линией.
+     *
+     * @return array{0: string, 1: string}
+     */
+    private function socketBucket(DesignFloor $floor, DesignDevice $device): array
+    {
+        $room = $floor->rooms->first(fn (DesignRoom $room): bool => $room->contains($device->x, $device->y));
+        $kind = $room?->kind;
+        if ($room === null || $kind === null || $kind->socketGroups() === null) {
+            return $device->kind === DeviceKind::SocketIp44
+                ? ['dev-'.$device->id, 'Розетка IP44: '.$floor->name]
+                : ['sockets-'.$floor->id, 'Розетки: '.$floor->name];
+        }
+
+        return match ($kind) {
+            RoomKind::Kitchen => ['kitchen-'.$room->id, 'Розетки: кухня, '.$floor->name],
+            RoomKind::Living, RoomKind::Hall => ['livinghall-'.$floor->id, 'Розетки: гостиная и прихожая, '.$floor->name],
+            default => ['room-'.$room->id, 'Розетки: '.mb_strtolower($kind->label()).', '.$floor->name],
+        };
     }
 
     /**

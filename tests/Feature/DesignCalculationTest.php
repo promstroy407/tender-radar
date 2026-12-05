@@ -7,9 +7,11 @@ namespace Tests\Feature;
 use App\Enums\DeviceKind;
 use App\Enums\MountingMethod;
 use App\Enums\PriceSection;
+use App\Enums\RoomKind;
 use App\Enums\StoveType;
 use App\Enums\SupplyPhases;
 use App\Models\DesignProject;
+use App\Models\DesignRoom;
 use App\Models\Estimate;
 use App\Models\PriceItem;
 use App\Models\Region;
@@ -88,7 +90,7 @@ class DesignCalculationTest extends TestCase
         $this->assertArrayNotHasKey('Штробление стен под кабель', $works);
     }
 
-    public function test_many_sockets_are_split_into_groups_of_six_neighbours(): void
+    public function test_many_sockets_are_split_evenly_by_six_neighbours(): void
     {
         $project = DesignProject::factory()->create();
         $floor = $this->floor($project, 1);
@@ -102,13 +104,53 @@ class DesignCalculationTest extends TestCase
 
         $sockets = array_values(array_filter($calc->groups, fn ($g) => str_starts_with($g->title, 'Розетки')));
         $this->assertCount(3, $sockets);
-        $this->assertSame(['Розетка' => 6], $sockets[0]->devices);
-        $this->assertSame(['Розетка' => 2], $sockets[2]->devices);
+        // 14 розеток — 3 группы поровну: 5, 5, 4.
+        $this->assertSame(['Розетка' => 5], $sockets[0]->devices);
+        $this->assertSame(['Розетка' => 4], $sockets[2]->devices);
         $this->assertSame('Розетки: 1 этаж (1 из 3)', $sockets[0]->title);
         // Сечение не раздувается: короткие группы — 3×2,5.
         $this->assertSame('ВВГнг(А)-LS 3×2,5', $sockets[2]->cable);
-        // Трасса для чертежа: от щита через 6 ближних розеток.
-        $this->assertSame([[0, 0], [50, 0], [100, 0], [150, 0], [200, 0], [250, 0], [300, 0]], $sockets[0]->routes[$floor->id]);
+        // Трасса для чертежа: от щита через 5 ближних розеток.
+        $this->assertSame([[0, 0], [50, 0], [100, 0], [150, 0], [200, 0], [250, 0]], $sockets[0]->routes[$floor->id]);
+    }
+
+    public function test_socket_groups_follow_rooms(): void
+    {
+        $project = DesignProject::factory()->create();
+        $floor = $this->floor($project, 1);
+        $this->device($floor, DeviceKind::Panel, 0, 0);
+        $room = fn (RoomKind $kind, int $x, int $y, int $w = 200, int $h = 200) => DesignRoom::query()->create(['design_floor_id' => $floor->id, 'kind' => $kind, 'x' => $x, 'y' => $y, 'w' => $w, 'h' => $h]);
+        $room(RoomKind::Kitchen, 0, 0);
+        $room(RoomKind::Bathroom, 300, 0);
+        $room(RoomKind::Living, 600, 0);
+        $room(RoomKind::Hall, 900, 0);
+        $room(RoomKind::Bedroom, 0, 300);
+        foreach ([[20, 20], [60, 20], [100, 20], [140, 20], [180, 20]] as [$x, $y]) {
+            $this->device($floor, DeviceKind::Socket, $x, $y);
+        }
+        $this->device($floor, DeviceKind::Socket, 350, 50);
+        $this->device($floor, DeviceKind::SocketIp44, 400, 50);
+        $this->device($floor, DeviceKind::Socket, 650, 50);
+        $this->device($floor, DeviceKind::Socket, 700, 50);
+        $this->device($floor, DeviceKind::Socket, 950, 50);
+        $this->device($floor, DeviceKind::Socket, 50, 350);
+        $this->device($floor, DeviceKind::Socket, 100, 350);
+        // Вне комнат.
+        $this->device($floor, DeviceKind::Socket, 1500, 1500);
+
+        $groups = [];
+        foreach (app(DesignCalculator::class)->calculate($project)->groups as $group) {
+            $groups[$group->title] = $group->devices;
+        }
+
+        // Кухня — 3 группы (5 розеток: 2, 2, 1), санузел — своя с IP44, гостиная с прихожей — одна, спальня — своя.
+        $this->assertSame(['Розетка' => 2], $groups['Розетки: кухня, 1 этаж (1 из 3)']);
+        $this->assertSame(['Розетка' => 1], $groups['Розетки: кухня, 1 этаж (3 из 3)']);
+        $this->assertSame(['Розетка' => 1, 'Розетка IP44' => 1], $groups['Розетки: санузел, 1 этаж']);
+        $this->assertSame(['Розетка' => 3], $groups['Розетки: гостиная и прихожая, 1 этаж']);
+        $this->assertSame(['Розетка' => 2], $groups['Розетки: спальня, 1 этаж']);
+        $this->assertSame(['Розетка' => 1], $groups['Розетки: 1 этаж']);
+        $this->assertCount(7, $groups);
     }
 
     public function test_repair_adds_chasing_and_cable_in_chase(): void

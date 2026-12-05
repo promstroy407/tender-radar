@@ -57,6 +57,14 @@
             @foreach ($kinds as $kind)
                 <button type="button" class="secondary" data-tool="{{ $kind->value }}" @disabled(! $floor->hasScale())><span class="mark">{{ $kind->mark() }}</span>{{ $kind->label() }}</button>
             @endforeach
+            <div style="display:flex;gap:4px;align-items:center">
+                <button type="button" class="secondary" id="room-tool" style="flex:1" @disabled(! $floor->hasScale())><span class="mark">⬚</span>Комната</button>
+                <select id="room-kind" aria-label="Тип комнаты" style="flex:1;min-width:0">
+                    @foreach ($roomKinds as $roomKind)
+                        <option value="{{ $roomKind->value }}">{{ $roomKind->label() }}</option>
+                    @endforeach
+                </select>
+            </div>
             <label>Группа для новых и выбранного
                 <input type="number" id="group" min="1" max="99" placeholder="авто" inputmode="numeric">
             </label>
@@ -119,6 +127,7 @@
                 <svg id="plan" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ $floor->image_width }} {{ $floor->image_height }}" preserveAspectRatio="xMidYMid meet">
                     <image href="{{ route('design.floors.image', $floor) }}?v={{ $floor->updated_at?->timestamp }}" x="0" y="0" width="{{ $floor->image_width }}" height="{{ $floor->image_height }}"/>
                     <g id="frame-layer"></g>
+                    <g id="room-layer"></g>
                     <g id="route-layer"></g>
                     <g id="device-layer"></g>
                 </svg>
@@ -144,6 +153,9 @@
     const hasScale = {{ $floor->hasScale() ? 'true' : 'false' }};
     const state = {
         devices: @json($devices),
+        // Комнаты — по ним собираются розеточные группы: кухня на 3, санузел отдельно, гостиная с прихожей вместе.
+        rooms: @json($rooms),
+        drawingRoom: null, selectedRoom: null,
         tool: null, selected: null, dirty: false,
         framing: !hasScale, frame: null,
         view: { x: 0, y: 0, w: W, h: H },
@@ -151,6 +163,8 @@
     const svg = document.getElementById('plan');
     const layer = document.getElementById('device-layer');
     const frameLayer = document.getElementById('frame-layer');
+    const roomLayer = document.getElementById('room-layer');
+    const roomLabels = @json(collect($roomKinds)->mapWithKeys(fn ($k) => [$k->value => $k->label()]));
     const hint = document.getElementById('hint');
     const frameForm = document.getElementById('frame-form');
     const NS = 'http://www.w3.org/2000/svg';
@@ -186,6 +200,7 @@
                     : 'Обведите рамкой нужный план (без соседних чертежей и штампа): зажмите мышку в углу и протяните до противоположного. Двигать план — стрелки ← ↑ ↓ → или правой кнопкой мыши.')
                 : state.frame ? 'Рамка есть. Впишите длину и ширину дома ниже и нажмите «Готово». Нарисовать заново — просто протяните мышкой ещё раз.'
                 : 'Шаг 1. Обведите рамкой ТОЛЬКО дом — по наружным стенам нужного плана (не весь лист): зажмите мышку в углу стены и протяните до противоположного угла. Двигать план — стрелки ← ↑ ↓ → вверху или правой кнопкой мыши.')
+            : t === 'room' ? 'Протяните рамку по стенам комнаты — тип выбран рядом с кнопкой «Комната». Щелчок внутри комнаты выбирает её, Delete удаляет.'
             : t ? 'Щёлкайте по плану, где стоит «' + kinds[t].label + '». Колесо — приблизить; двигать план — перетащить мышкой, стрелки ← ↑ ↓ → или два пальца на тачпаде.'
             : 'Выберите слева, что ставить. Значок можно перетащить; выбранный удаляется клавишей Delete. Устройств: ' + state.devices.length + (state.dirty ? ' · есть несохранённое' : '');
     };
@@ -219,6 +234,14 @@
                 routeLayer.append(label);
             });
         }
+        roomLayer.replaceChildren();
+        [...state.rooms, ...(state.drawingRoom ? [state.drawingRoom] : [])].forEach((r, i) => {
+            const selected = i === state.selectedRoom;
+            roomLayer.append(el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: selected ? 'rgba(46,125,50,0.12)' : 'rgba(46,125,50,0.04)', stroke: '#2e7d32', 'stroke-width': (selected ? 2.5 : 1.5) * u, 'stroke-dasharray': (6 * u) + ' ' + (4 * u) }));
+            const label = el('text', { x: r.x + 5 * u, y: r.y + 14 * u, 'font-size': 12 * u, 'font-family': 'sans-serif', fill: '#2e7d32', 'font-weight': 600 });
+            label.textContent = roomLabels[r.kind] || r.kind;
+            roomLayer.append(label);
+        });
         layer.replaceChildren();
         state.devices.forEach((d, i) => {
             const g = el('g', { 'data-index': i });
@@ -230,7 +253,7 @@
             g.append(t, title);
             layer.append(g);
         });
-        document.getElementById('delete').disabled = state.selected === null;
+        document.getElementById('delete').disabled = state.selected === null && state.selectedRoom === null;
         setHint();
     };
     const applyView = () => {
@@ -285,6 +308,7 @@
     const setTool = (tool) => {
         state.tool = tool;
         document.querySelectorAll('[data-tool]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.tool === state.tool)));
+        document.getElementById('room-tool').setAttribute('aria-pressed', String(state.tool === 'room'));
         setHint();
     };
     document.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(state.tool === b.dataset.tool ? null : b.dataset.tool)));
@@ -331,6 +355,11 @@
             render();
             return;
         }
+        if (!pan && state.tool === 'room') {
+            gesture = { type: 'room', start: p };
+            state.drawingRoom = { kind: document.getElementById('room-kind').value, x: p.x, y: p.y, w: 0, h: 0 };
+            return;
+        }
         if (!pan && state.framing) {
             gesture = { type: 'frame', start: p };
             state.frame = { x: p.x, y: p.y, w: 0, h: 0 };
@@ -356,6 +385,12 @@
             gesture.moved = true; state.dirty = true; render();
             return;
         }
+        if (gesture.type === 'room') {
+            const p = point(e); const s = gesture.start;
+            Object.assign(state.drawingRoom, { x: Math.min(s.x, p.x), y: Math.min(s.y, p.y), w: Math.abs(p.x - s.x), h: Math.abs(p.y - s.y) });
+            render();
+            return;
+        }
         if (gesture.type === 'frame') {
             const p = point(e); const s = gesture.start;
             state.frame = { x: Math.min(s.x, p.x), y: Math.min(s.y, p.y), w: Math.abs(p.x - s.x), h: Math.abs(p.y - s.y) };
@@ -376,6 +411,14 @@
         svg.classList.remove('panning');
         if (!gesture) return;
         const done = gesture; gesture = null;
+        if (done.type === 'room') {
+            const r = state.drawingRoom; state.drawingRoom = null;
+            if (r && r.w >= 10 && r.h >= 10) {
+                state.rooms.push(r); state.selectedRoom = state.rooms.length - 1; state.selected = null; state.dirty = true;
+            }
+            render();
+            return;
+        }
         if (done.type === 'frame') {
             const f = state.frame;
             if (!f || f.w < 20 || f.h < 20) { state.frame = null; render(); setHint('Рамка слишком маленькая — протяните мышкой от угла до угла дома.'); return; }
@@ -399,6 +442,14 @@
                 state.dirty = true;
             } else {
                 state.selected = null;
+                // Щелчок внутри комнаты — выбрать её (самую маленькую из подходящих).
+                const p = done.place;
+                let best = null;
+                state.rooms.forEach((r, i) => {
+                    if (p && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h && (best === null || r.w * r.h < state.rooms[best].w * state.rooms[best].h)) best = i;
+                });
+                state.selectedRoom = best;
+                if (best !== null) document.getElementById('room-kind').value = state.rooms[best].kind;
             }
             render();
         }
@@ -407,9 +458,17 @@
     svg.addEventListener('pointercancel', finish);
 
     const removeSelected = () => {
-        if (state.selected === null) return;
-        state.devices.splice(state.selected, 1); state.selected = null; state.dirty = true; render();
+        if (state.selected !== null) {
+            state.devices.splice(state.selected, 1); state.selected = null; state.dirty = true; render();
+        } else if (state.selectedRoom !== null) {
+            state.rooms.splice(state.selectedRoom, 1); state.selectedRoom = null; state.dirty = true; render();
+        }
     };
+    document.getElementById('room-tool').addEventListener('click', () => setTool(state.tool === 'room' ? null : 'room'));
+    document.getElementById('room-kind').addEventListener('change', (e) => {
+        if (state.selectedRoom === null) return;
+        state.rooms[state.selectedRoom].kind = e.target.value; state.dirty = true; render();
+    });
     document.getElementById('delete').addEventListener('click', removeSelected);
     document.addEventListener('keydown', (e) => {
         if ((e.key === 'Delete' || e.key === 'Backspace') && e.target === document.body) { e.preventDefault(); removeSelected(); }
@@ -434,7 +493,7 @@
             const response = await fetch(@json(route('design.floors.layout', $floor)), {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token()) },
-                body: JSON.stringify({ devices: state.devices }),
+                body: JSON.stringify({ devices: state.devices, rooms: state.rooms }),
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
