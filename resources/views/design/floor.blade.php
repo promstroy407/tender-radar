@@ -28,12 +28,12 @@
         .palette .mark { display:inline-flex; min-width:28px; justify-content:center; border-radius:6px; background:#fff; color:var(--ink); font-size:11px; padding:1px 3px; }
         .palette label { font-size:12px; }
         .work { display:flex; flex-direction:column; gap:6px; min-height:0; }
-        .bar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+        .bar { display:flex; flex:none; gap:6px; align-items:center; flex-wrap:wrap; }
         .bar .hint { flex:1; min-width:200px; font-size:13px; margin:0; }
         .canvas { flex:1; min-height:0; border:1px solid var(--line); border-radius:12px; background:#fff; overflow:hidden; touch-action:none; position:relative; }
         .canvas svg { display:block; width:100%; height:100%; cursor:crosshair; user-select:none; }
         .canvas svg.panning { cursor:grabbing; }
-        .frame-form { display:flex; gap:8px; align-items:end; flex-wrap:wrap; background:var(--hotbg, #fff4e5); border-radius:10px; padding:8px 10px; }
+        .frame-form { display:flex; flex:none; gap:8px; align-items:end; flex-wrap:wrap; background:var(--hotbg, #fff4e5); border-radius:10px; padding:8px 10px; }
         .frame-form[hidden] { display:none; }
         .frame-form label { font-size:13px; }
         .frame-form input { width:130px; }
@@ -66,6 +66,10 @@
         <div class="work">
             <div class="bar">
                 <p class="hint" id="hint" role="status"></p>
+                <button type="button" class="secondary small" data-pan="-1,0" aria-label="Сдвинуть план влево">←</button>
+                <button type="button" class="secondary small" data-pan="0,-1" aria-label="Сдвинуть план вверх">↑</button>
+                <button type="button" class="secondary small" data-pan="0,1" aria-label="Сдвинуть план вниз">↓</button>
+                <button type="button" class="secondary small" data-pan="1,0" aria-label="Сдвинуть план вправо">→</button>
                 <button type="button" class="secondary small" id="zoom-out" aria-label="Отдалить">−</button>
                 <button type="button" class="secondary small" id="zoom-in" aria-label="Приблизить">+</button>
                 <button type="button" class="secondary small" id="zoom-fit">Весь план</button>
@@ -149,8 +153,8 @@
         const t = state.tool;
         hint.textContent = state.framing
             ? (state.frame ? 'Рамка есть. Впишите длину и ширину дома ниже и нажмите «Готово». Нарисовать заново — просто протяните мышкой ещё раз.'
-                : 'Шаг 1. Обведите дом рамкой: зажмите мышку в одном углу наружных стен и протяните до противоположного. Колесо мыши — приблизить, перетаскивание с пробелом или правой кнопкой — двигать план.')
-            : t ? 'Щёлкайте по плану, где стоит «' + kinds[t].label + '». Колесо — приблизить, перетаскивание — двигать план.'
+                : 'Шаг 1. Обведите рамкой ТОЛЬКО дом — по наружным стенам нужного плана (не весь лист): зажмите мышку в углу стены и протяните до противоположного угла. Двигать план — стрелки ← ↑ ↓ → вверху или правой кнопкой мыши.')
+            : t ? 'Щёлкайте по плану, где стоит «' + kinds[t].label + '». Колесо — приблизить; двигать план — перетащить мышкой, стрелки ← ↑ ↓ → или два пальца на тачпаде.'
             : 'Выберите слева, что ставить. Значок можно перетащить; выбранный удаляется клавишей Delete. Устройств: ' + state.devices.length + (state.dirty ? ' · есть несохранённое' : '');
     };
 
@@ -196,12 +200,30 @@
     const fit = () => { state.view = { x: 0, y: 0, w: W, h: H }; applyView(); };
     const center = () => ({ x: state.view.x + state.view.w / 2, y: state.view.y + state.view.h / 2 });
 
+    // Колесо мыши — приблизить к курсору. Тачпад: два пальца двигают план, щипок — приближает
+    // (браузер шлёт его как колесо с Ctrl). Shift + колесо — влево-вправо.
+    const panBy = (dxScreen, dyScreen) => {
+        const u = unit();
+        state.view = { ...state.view, x: state.view.x + dxScreen * u, y: state.view.y + dyScreen * u };
+        applyView();
+    };
     svg.addEventListener('wheel', (e) => {
         e.preventDefault();
+        const lines = e.deltaMode === 1 ? 16 : 1;
+        const dx = e.deltaX * lines, dy = e.deltaY * lines;
+        const mouseNotch = e.deltaMode === 1 || (dx === 0 && Math.abs(dy) >= 50 && Number.isInteger(dy));
+        if (e.shiftKey) { panBy(dy || dx, 0); return; }
+        if (!e.ctrlKey && !mouseNotch) { panBy(dx, dy); return; }
         const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
         const m = p.matrixTransform(svg.getScreenCTM().inverse());
-        zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, m.x, m.y);
+        const factor = e.ctrlKey ? Math.exp(-dy / 100) : (dy < 0 ? 1.2 : 1 / 1.2);
+        zoomAt(factor, m.x, m.y);
     }, { passive: false });
+    document.querySelectorAll('[data-pan]').forEach((b) => b.addEventListener('click', () => {
+        const [x, y] = b.dataset.pan.split(',').map(Number);
+        const r = svg.getBoundingClientRect();
+        panBy(x * r.width / 3, y * r.height / 3);
+    }));
     document.getElementById('zoom-in').addEventListener('click', () => { const c = center(); zoomAt(1.4, c.x, c.y); });
     document.getElementById('zoom-out').addEventListener('click', () => { const c = center(); zoomAt(1 / 1.4, c.x, c.y); });
     document.getElementById('zoom-fit').addEventListener('click', fit);
@@ -304,6 +326,10 @@
         if (done.type === 'frame') {
             const f = state.frame;
             if (!f || f.w < 20 || f.h < 20) { state.frame = null; render(); setHint('Рамка слишком маленькая — протяните мышкой от угла до угла дома.'); return; }
+            if (f.w > W * 0.85 && f.h > H * 0.85
+                && !confirm('Похоже, обведён весь лист. Рамка нужна только вокруг дома — по наружным стенам одного плана, без штампа и соседних чертежей. Оставить так?')) {
+                state.frame = null; render(); return;
+            }
             ['x', 'y', 'w', 'h'].forEach((k) => { document.getElementById('frame-' + k).value = f[k]; });
             frameForm.hidden = false;
             frameForm.querySelector('[name=length_mm]').focus();
@@ -333,6 +359,12 @@
     document.addEventListener('keydown', (e) => {
         if ((e.key === 'Delete' || e.key === 'Backspace') && e.target === document.body) { e.preventDefault(); removeSelected(); }
         if (e.key === 'Escape') { setTool(null); state.selected = null; render(); }
+        const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+        if (arrows[e.key] && e.target === document.body) {
+            e.preventDefault();
+            const r = svg.getBoundingClientRect();
+            panBy(arrows[e.key][0] * r.width / 6, arrows[e.key][1] * r.height / 6);
+        }
     });
     document.getElementById('group').addEventListener('change', (e) => {
         if (state.selected === null) return;
