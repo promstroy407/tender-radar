@@ -198,6 +198,7 @@
                 @else
                     <span class="muted">Цены подставит калькулятор по вашему прайсу.</span>
                 @endif
+                <a class="button secondary" href="{{ route('design.sheets', $project) }}">Скачать проект PDF</a>
                 <form method="post" action="{{ route('design.estimate', $project) }}">
                     @csrf
                     <button type="submit">Передать в калькулятор</button>

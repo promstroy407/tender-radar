@@ -26,13 +26,16 @@ use App\Services\Design\Calculation\GroupColors;
 use App\Services\Design\DesignEstimateExporter;
 use App\Services\Design\DesignProjectService;
 use App\Services\Design\PlanImageException;
+use App\Services\Design\Sheets\ProjectSheets;
 use App\Services\Materials\ProjectMaterials;
 use App\Services\MoneyFormatter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
+use Symfony\Component\HttpFoundation\HeaderUtils;
 
 /**
  * Раздел «Проект»: загрузили планы, расставили оборудование мышкой — дальше расчёт.
@@ -46,6 +49,7 @@ class DesignProjectController extends Controller
         private readonly ProjectMaterials $materials,
         private readonly MoneyFormatter $money,
         private readonly GroupColors $colors,
+        private readonly ProjectSheets $sheets,
     ) {}
 
     public function index(): View
@@ -101,6 +105,21 @@ class DesignProjectController extends Controller
         $floor = $this->projects->addBlankFloor($project, $request->floorName(), $request->lengthMm(), $request->widthMm());
 
         return redirect()->route('design.floors.edit', $floor)->with('status', 'Этаж «'.$floor->name.'» создан без плана — расставляйте оборудование внутри прямоугольника дома.');
+    }
+
+    /** Листы проекта ЭОМ в PDF: общие данные, расчёт, схема щита, планы с трассами, спецификация. */
+    public function sheets(DesignProject $project): Response|RedirectResponse
+    {
+        try {
+            $pdf = $this->sheets->pdf($project);
+        } catch (PlanImageException $e) {
+            return redirect()->to(route('design.show', $project).'#raschet')->withErrors(['calculation' => $e->getMessage()]);
+        }
+
+        return response($pdf, 200, [
+            'Content-Type' => 'application/pdf',
+            'Content-Disposition' => HeaderUtils::makeDisposition('attachment', $this->sheets->fileName($project), 'project.pdf'),
+        ]);
     }
 
     /** Масштаб чертежа, если лист не 1:100 (редкость: по умолчанию его не трогают). */
