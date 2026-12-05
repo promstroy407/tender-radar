@@ -9,8 +9,6 @@ use App\Enums\MountingMethod;
 use App\Enums\PriceSection;
 use App\Enums\StoveType;
 use App\Enums\SupplyPhases;
-use App\Models\DesignDevice;
-use App\Models\DesignFloor;
 use App\Models\DesignProject;
 use App\Models\Estimate;
 use App\Models\PriceItem;
@@ -21,6 +19,7 @@ use App\Services\Design\Calculation\GroupKind;
 use App\Services\Design\Calculation\GroupResult;
 use App\Services\Design\Calculation\WorkLine;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\Concerns\BuildsDesignHouse;
 use Tests\TestCase;
 
 /**
@@ -29,6 +28,7 @@ use Tests\TestCase;
  */
 class DesignCalculationTest extends TestCase
 {
+    use BuildsDesignHouse;
     use RefreshDatabase;
 
     public function test_single_phase_house_groups_cables_and_works(): void
@@ -243,52 +243,6 @@ class DesignCalculationTest extends TestCase
         $project = $this->houseWithLayout();
 
         $this->actingAs(User::factory()->create())->post('/design/'.$project->id.'/estimate')->assertForbidden();
-    }
-
-    /**
-     * Дом на одном этаже: щит в углу, свет, розетки и розетка IP44 без номеров групп.
-     *
-     * @param  array<string, mixed>  $attributes
-     */
-    private function houseWithLayout(array $attributes = []): DesignProject
-    {
-        $project = DesignProject::factory()->create($attributes + [
-            'phases' => SupplyPhases::Single,
-            'stove' => StoveType::Gas,
-            'mounting' => MountingMethod::NewBuild,
-            'allowed_power_w' => 10_000,
-        ]);
-        $floor = $this->floor($project, 1);
-        $this->device($floor, DeviceKind::Panel, 0, 0);
-        $this->device($floor, DeviceKind::Lamp, 100, 0);
-        $this->device($floor, DeviceKind::Lamp, 200, 0);
-        $this->device($floor, DeviceKind::Switch, 100, 100);
-        $this->device($floor, DeviceKind::Socket, 0, 300);
-        $this->device($floor, DeviceKind::Socket, 0, 400);
-        $this->device($floor, DeviceKind::SocketIp44, 300, 300);
-
-        return $project;
-    }
-
-    private function floor(DesignProject $project, int $position, string $name = '1 этаж'): DesignFloor
-    {
-        return DesignFloor::factory()->for($project, 'project')->create([
-            'name' => $name,
-            'position' => $position,
-            'scale_px' => 100,
-            'scale_mm' => 1000,
-        ]);
-    }
-
-    private function device(DesignFloor $floor, DeviceKind $kind, int $x, int $y, ?int $group = null): DesignDevice
-    {
-        return DesignDevice::query()->create([
-            'design_floor_id' => $floor->id,
-            'kind' => $kind,
-            'x' => $x,
-            'y' => $y,
-            'group_no' => $group,
-        ]);
     }
 
     /**

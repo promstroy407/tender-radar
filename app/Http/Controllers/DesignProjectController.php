@@ -23,6 +23,8 @@ use App\Services\Design\Calculation\DesignCalculator;
 use App\Services\Design\DesignEstimateExporter;
 use App\Services\Design\DesignProjectService;
 use App\Services\Design\PlanImageException;
+use App\Services\Materials\ProjectMaterials;
+use App\Services\MoneyFormatter;
 use Illuminate\Contracts\View\View;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -38,6 +40,8 @@ class DesignProjectController extends Controller
         private readonly DesignProjectService $projects,
         private readonly DesignCalculator $calculator,
         private readonly DesignEstimateExporter $exporter,
+        private readonly ProjectMaterials $materials,
+        private readonly MoneyFormatter $money,
     ) {}
 
     public function index(): View
@@ -62,10 +66,14 @@ class DesignProjectController extends Controller
     {
         $project->load(['floors.devices', 'estimate', 'documents']);
 
+        $calculation = $this->calculator->calculate($project);
+
         return view('design.show', [
             'project' => $project,
             'counts' => $this->projects->deviceCounts($project),
-            'calculation' => $this->calculator->calculate($project),
+            'calculation' => $calculation,
+            'materials' => $calculation->materials === [] ? null : $this->materials->estimate($calculation->materials),
+            'money' => $this->money,
         ]);
     }
 
