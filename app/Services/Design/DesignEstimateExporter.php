@@ -27,7 +27,7 @@ class DesignEstimateExporter
 
     public function export(DesignProject $project, ProjectCalculation $calculation, User $user): Estimate
     {
-        $estimate = $this->db->transaction(function () use ($project, $calculation, $user): Estimate {
+        return $this->db->transaction(function () use ($project, $calculation, $user): Estimate {
             $estimate = $this->estimates->createCalculation('Проект: '.$project->name, self::REGION, $user);
             foreach ($calculation->works as $line) {
                 $this->estimates->addManualLine($estimate, $line->name, $line->unit, $line->quantityMilli, null);
@@ -36,10 +36,5 @@ class DesignEstimateExporter
 
             return $estimate;
         });
-        if (! $estimate instanceof Estimate) {
-            throw new \LogicException('Расчёт калькулятора не создан.');
-        }
-
-        return $estimate;
     }
 }
