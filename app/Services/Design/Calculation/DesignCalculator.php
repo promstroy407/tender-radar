@@ -26,9 +26,13 @@ use App\Models\DesignProject;
  */
 class DesignCalculator
 {
-    private const float VOLTAGE = 230.0;
+    /**
+     * Напряжение сети, как принято у владельца (05.12): 220/380 В. По ГОСТ 29322-2014
+     * номинал 230/400 — от 220/380 ток и потеря напряжения выходят чуть больше, с запасом.
+     */
+    private const float VOLTAGE = 220.0;
 
-    private const float LINE_VOLTAGE = 400.0;
+    private const float LINE_VOLTAGE = 380.0;
 
     /** Удельное сопротивление меди с учётом нагрева, Ом·мм²/м (принято). */
     private const float RHO = 0.0225;
