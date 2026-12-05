@@ -93,14 +93,14 @@ class DesignDocumentTest extends TestCase
     {
         $admin = User::factory()->admin()->create();
         $project = DesignProject::factory()->create();
+        // Подмена до первого запроса: контроллер маршрута создаётся один раз и запоминается.
+        $this->mock(PlanImageConverter::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('thumbnails')->once()->andThrow(new PlanImageException('PDF не открылся.'));
+        });
 
         $this->actingAs($admin)->post('/design/'.$project->id.'/documents', [
             'document' => UploadedFile::fake()->image('plan.png'),
         ])->assertSessionHasErrors('document');
-
-        $this->mock(PlanImageConverter::class, function (MockInterface $mock): void {
-            $mock->shouldReceive('thumbnails')->once()->andThrow(new PlanImageException('PDF не открылся.'));
-        });
         $this->actingAs($admin)->post('/design/'.$project->id.'/documents', [
             'document' => UploadedFile::fake()->create('broken.pdf', 10, 'application/pdf'),
         ])->assertSessionHasErrors('document');
