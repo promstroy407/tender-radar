@@ -12,6 +12,7 @@ use App\Http\Controllers\EisSettingsController;
 use App\Http\Controllers\EstimateController;
 use App\Http\Controllers\FunnelController;
 use App\Http\Controllers\KpTemplateController;
+use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\MaterialsController;
 use App\Http\Controllers\OfferController;
 use App\Http\Controllers\PriceController;
@@ -24,6 +25,7 @@ use App\Http\Middleware\VerifyTelegramWebhookSecret;
 use App\Models\Deal;
 use App\Models\DesignProject;
 use App\Models\Estimate;
+use App\Models\Material;
 use App\Models\Offer;
 use App\Models\PurchaseNotice;
 use App\Models\Setting;
@@ -85,6 +87,13 @@ Route::middleware('auth')->group(function (): void {
         Route::get('prices/new', [PriceController::class, 'create'])->name('prices.create');
         Route::post('prices', [PriceController::class, 'store'])->name('prices.store');
         Route::put('prices/{item}', [PriceController::class, 'update'])->name('prices.update');
+    });
+
+    // Справочник материалов раздела «Проект»: ссылки на магазины и цены с сайтов.
+    Route::middleware('can:viewAny,'.Material::class)->controller(MaterialController::class)->group(function (): void {
+        Route::get('materials', 'index')->name('materials');
+        Route::put('materials/{material}', 'update')->name('materials.update');
+        Route::post('materials/refresh', 'refresh')->name('materials.refresh');
     });
 
     // Сделки: тендеры и заявки клиентов в одной воронке.

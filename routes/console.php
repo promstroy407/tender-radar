@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Jobs\RefreshMaterialPrices;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Schedule;
@@ -33,3 +34,6 @@ Schedule::command('notices:prune-stale')->dailyAt('05:27')->withoutOverlapping()
 // Сбор контрактов и извещений о закупках из ЕИС за последние 3 дня: ЕИС публикует
 // с задержкой, повтор не дублирует.
 Schedule::command('eis:import --days=3')->dailyAt('05:41')->withoutOverlapping(30);
+
+// Цены материалов раздела «Проект» с сайтов магазинов: раз в неделю, ночью в понедельник.
+Schedule::job(new RefreshMaterialPrices)->weeklyOn(1, '04:13');

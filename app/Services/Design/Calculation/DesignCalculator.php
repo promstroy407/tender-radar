@@ -69,6 +69,9 @@ class DesignCalculator
 
     private const float PANEL_RESERVE = 0.2;
 
+    /** Шаг крепления кабеля к стене под штукатурку, м. */
+    private const float CLIP_STEP_M = 0.4;
+
     /**
      * Сколько кабеля спускается по стене к устройству от трассы, м.
      *
@@ -163,6 +166,7 @@ class DesignCalculator
             panelModules: $modules,
             panelSize: $panelSize,
             works: $problems === [] ? $this->works($project, $groups, $panelSize, $inputCable) : [],
+            materials: $problems === [] ? $this->materials($project, $groups, $panelSize, $inputA, $inputCores, $inputSection) : [],
             problems: $problems,
             assumptions: $this->assumptions(),
         );
@@ -521,16 +525,7 @@ class DesignCalculator
      */
     private function works(DesignProject $project, array $groups, int $panelSize, string $inputCable): array
     {
-        $count = function (DeviceKind ...$kinds) use ($project): int {
-            $n = 0;
-            foreach ($project->floors as $floor) {
-                foreach ($floor->devices as $device) {
-                    $n += in_array($device->kind, $kinds, true) ? 1 : 0;
-                }
-            }
-
-            return $n;
-        };
+        $count = fn (DeviceKind ...$kinds): int => $this->countDevices($project, ...$kinds);
         $repair = $project->mounting === MountingMethod::Repair;
 
         $breakers = 1;
@@ -587,6 +582,87 @@ class DesignCalculator
         return array_values(array_filter($lines, fn (WorkLine $line): bool => $line->quantityMilli > 0));
     }
 
+    /**
+     * Ведомость материалов. Коды — ключи справочника материалов, где лежат ссылки на магазины.
+     * Светильники не входят: их выбирает заказчик.
+     *
+     * @param  list<GroupResult>  $groups
+     * @return list<MaterialLine>
+     */
+    private function materials(DesignProject $project, array $groups, int $panelSize, int $inputA, int $inputCores, float $inputSection): array
+    {
+        $count = fn (DeviceKind ...$kinds): int => $this->countDevices($project, ...$kinds);
+        $threePhaseSupply = $project->phases === SupplyPhases::Three;
+
+        /** @var array<string, array{name: string, unit: string, milli: int}> $lines */
+        $lines = [];
+        $add = function (string $code, string $name, string $unit, int $milli) use (&$lines): void {
+            if ($milli <= 0) {
+                return;
+            }
+            $lines[$code] ??= ['name' => $name, 'unit' => $unit, 'milli' => 0];
+            $lines[$code]['milli'] += $milli;
+        };
+
+        $add('panel-'.$panelSize, 'Щит распределительный модульный на '.$panelSize.' модулей, с шинами N и PE', 'шт', 1000);
+        $poles = $threePhaseSupply ? '3P' : '2P';
+        $add('breaker-'.strtolower($poles).'-c'.$inputA, 'Выключатель автоматический '.$poles.' C'.$inputA.' (вводной)', 'шт', 1000);
+
+        $cableMetres = [];
+        $groupMetres = 0.0;
+        foreach ($groups as $group) {
+            if (! $group->kind->needsRcd()) {
+                $add('breaker-1p-c'.$group->breakerA, 'Выключатель автоматический 1P C'.$group->breakerA, 'шт', 1000);
+            } elseif ($group->threePhase) {
+                $add('rcbo-3p-c'.$group->breakerA, 'Дифавтомат 3P+N C'.$group->breakerA.' 30 мА', 'шт', 1000);
+            } else {
+                $add('rcbo-1p-c'.$group->breakerA, 'Дифавтомат 1P+N C'.$group->breakerA.' 30 мА тип A', 'шт', 1000);
+            }
+            $key = ($group->threePhase ? 5 : 3).'|'.$this->sectionLabel($group->sectionMm2);
+            $cableMetres[$key] = ($cableMetres[$key] ?? 0.0) + $group->lengthM;
+            $groupMetres += $group->lengthM;
+        }
+        $inputKey = $inputCores.'|'.$this->sectionLabel($inputSection);
+        $cableMetres[$inputKey] = ($cableMetres[$inputKey] ?? 0.0) + self::INPUT_LENGTH_M * 1.2;
+        ksort($cableMetres);
+        foreach ($cableMetres as $key => $metres) {
+            [$cores, $section] = explode('|', $key);
+            $add('cable-'.$cores.'x'.str_replace(',', '.', $section), 'Кабель ВВГнг(А)-LS '.$cores.'×'.$section, 'м', (int) ceil($metres) * 1000);
+        }
+
+        $sockets = $count(DeviceKind::Socket);
+        $socketsIp44 = $count(DeviceKind::SocketIp44);
+        $switches = $count(DeviceKind::Switch);
+        $lan = $project->low_current ? $count(DeviceKind::Lan) : 0;
+        $add('socket', 'Розетка с заземлением скрытой установки', 'шт', $sockets * 1000);
+        $add('socket-ip44', 'Розетка с заземлением и крышкой IP44', 'шт', $socketsIp44 * 1000);
+        $add('switch-1', 'Выключатель одноклавишный скрытой установки', 'шт', $switches * 1000);
+        $add('box-socket', 'Подрозетник 68 мм', 'шт', ($sockets + $socketsIp44 + $switches + $lan) * 1000);
+        $add('box-terminal', 'Коробка с клеммами для подключения котла, бойлера, насоса', 'шт', $count(DeviceKind::PowerOutlet) * 1000);
+        if ($project->mounting !== MountingMethod::Repair) {
+            $add('cable-clip', 'Дюбель-хомут для круглого кабеля 5–10 мм', 'шт', (int) ceil($groupMetres / self::CLIP_STEP_M) * 1000);
+        }
+
+        $result = [];
+        foreach ($lines as $code => $line) {
+            $result[] = new MaterialLine($code, $line['name'], $line['unit'], $line['milli']);
+        }
+
+        return $result;
+    }
+
+    private function countDevices(DesignProject $project, DeviceKind ...$kinds): int
+    {
+        $n = 0;
+        foreach ($project->floors as $floor) {
+            foreach ($floor->devices as $device) {
+                $n += in_array($device->kind, $kinds, true) ? 1 : 0;
+            }
+        }
+
+        return $n;
+    }
+
     /** @return list<string> */
     private function assumptions(): array
     {
@@ -594,6 +670,7 @@ class DesignCalculator
             'Мощности: светильник 60 Вт; розетка 0,4 кВт, но не больше 2 кВт на группу; одна розетка в группе — выделенная линия под прибор, 2,2 кВт; силовой вывод (котёл, бойлер, насос) — 2 кВт; электроплита — 7 кВт. cos φ 0,95, плита — 1.',
             'Длины: трасса по стенам под прямыми углами от щита через все точки группы, запас ×1,15; опуски: розетка и силовой вывод 2 м, выключатель 1,5 м, светильник 0,5 м, наружный 1 м; в щите 1,5 м на группу; между этажами 3 м; ввод от щита учёта 10 м.',
             'Кабель ВВГнг(А)-LS, допустимые токи — ПУЭ табл. 1.3.6, медь 0,0225 Ом·мм²/м. Если потеря напряжения не проходит, сечение увеличивается автоматически.',
+            'Материалы: без светильников (их выбирает заказчик); крепление кабеля под штукатурку — дюбель-хомут через 0,4 м; при ремонте кабель в штрабе крепится гипсом, хомуты не нужны.',
             'Группы без номера собираются сами: свет этажа, розетки этажа, наружный свет; каждый силовой вывод, электроплита и розетка IP44 — отдельной линией.',
         ];
     }

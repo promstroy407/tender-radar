@@ -175,6 +175,40 @@
                 </form>
             </div>
 
+            @if ($materials !== null && $materials->rows !== [])
+                <h3 class="section-title" id="materialy">Материалы</h3>
+                <div style="overflow-x:auto">
+                    <table class="report">
+                        <thead><tr><th>Материал</th><th>Ед.</th><th class="num">Кол-во</th><th class="num">Цена</th><th class="num">Сумма</th></tr></thead>
+                        <tbody>
+                            @foreach ($materials->rows as $row)
+                                <tr @if ($row->price === null) style="background:var(--errbg)" @endif>
+                                    <td>
+                                        {{ $row->material->name }}
+                                        <div class="muted">
+                                            @if ($row->price === null)
+                                                <a href="{{ route('materials') }}#material-{{ $row->material->id }}">нет цены — вписать ссылку на товар →</a>
+                                            @else
+                                                {{ $row->price->source }}@if ($row->price->offer?->priced_at), {{ $row->price->offer->priced_at->format('d.m.Y') }}@endif
+                                                @if ($row->price->stale) · <span style="color:var(--hot)">давно не обновлялась</span>@endif
+                                            @endif
+                                        </div>
+                                    </td>
+                                    <td>{{ $row->line->unit }}</td>
+                                    <td class="num">{{ $num($row->line->quantity(), 0) }}</td>
+                                    <td class="num">{{ $row->price === null ? '—' : $money->format($row->price->unitKopecks) }}</td>
+                                    <td class="num">{{ $row->sumKopecks === null ? '—' : $money->format($row->sumKopecks) }}</td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                        <tfoot>
+                            <tr><th colspan="4">Итого материалы{{ $materials->unpriced > 0 ? ' (без '.$materials->unpriced.' поз. без цены)' : '' }}</th><th class="num">{{ $money->format($materials->totalKopecks) }}</th></tr>
+                        </tfoot>
+                    </table>
+                </div>
+                <p class="muted">По фактической цене магазина, без наценки; светильники не входят — их выбирает заказчик. Цена — первый магазин по порядку: Леман ПРО, ВсеИнструменты, ЭТМ; если ни в одном нет — своя цена. <a href="{{ route('materials') }}">Справочник материалов</a></p>
+            @endif
+
             <details>
                 <summary class="muted">Допущения расчёта</summary>
                 @foreach ($calculation->assumptions as $assumption)

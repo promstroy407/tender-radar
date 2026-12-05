@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Design\Calculation;
 
 /**
- * Итог расчёта проекта: ввод, группы, фазы, щит и ведомость объёмов работ.
+ * Итог расчёта проекта: ввод, группы, фазы, щит и ведомости работ и материалов.
  * Ничего не хранится — считается заново по расстановке при каждом открытии.
  */
 final readonly class ProjectCalculation
@@ -14,6 +14,7 @@ final readonly class ProjectCalculation
      * @param  list<GroupResult>  $groups
      * @param  array<string, float>  $phaseLoadsKw  L1/L2/L3 => кВт (только для трёхфазного ввода)
      * @param  list<WorkLine>  $works
+     * @param  list<MaterialLine>  $materials  без светильников — их выбирает заказчик
      * @param  list<string>  $problems  что мешает расчёту (нет щита, нет масштаба…)
      * @param  list<string>  $assumptions  принятые допущения — показываем рядом с итогом
      */
@@ -33,6 +34,7 @@ final readonly class ProjectCalculation
         public int $panelModules,
         public int $panelSize,
         public array $works,
+        public array $materials,
         public array $problems,
         public array $assumptions,
     ) {}
