@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Design;
 
 use App\Enums\DeviceKind;
+use App\Enums\RoomKind;
 use App\Models\DesignDocument;
 use App\Models\DesignFloor;
 use App\Models\DesignProject;
@@ -201,13 +202,20 @@ class DesignProjectService
     }
 
     /**
-     * Заменяет список устройств этажа целиком.
+     * Заменяет список устройств (и комнат, если прислали) этажа целиком.
      *
      * @param  list<array{kind: DeviceKind, x: int, y: int, group: int|null}>  $devices
+     * @param  list<array{kind: RoomKind, x: int, y: int, w: int, h: int}>|null  $rooms
      */
-    public function saveLayout(DesignFloor $floor, array $devices): void
+    public function saveLayout(DesignFloor $floor, array $devices, ?array $rooms = null): void
     {
-        $this->db->transaction(function () use ($floor, $devices): void {
+        $this->db->transaction(function () use ($floor, $devices, $rooms): void {
+            if ($rooms !== null) {
+                $floor->rooms()->delete();
+                foreach ($rooms as $room) {
+                    $floor->rooms()->create(['kind' => $room['kind'], 'x' => $room['x'], 'y' => $room['y'], 'w' => $room['w'], 'h' => $room['h']]);
+                }
+            }
             $floor->devices()->delete();
             $now = Carbon::now();
             $rows = [];

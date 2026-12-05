@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Enums\DeviceKind;
 use App\Enums\MountingMethod;
+use App\Enums\RoomKind;
 use App\Enums\SupplyPhases;
 use App\Models\DesignDevice;
 use App\Models\DesignFloor;
@@ -202,7 +203,10 @@ class DesignProjectTest extends TestCase
                 ['kind' => 'socket', 'x' => 100, 'y' => 200, 'group' => 5],
                 ['kind' => 'lamp', 'x' => 1000, 'y' => 800, 'group' => null],
             ],
+            'rooms' => [['kind' => 'kitchen', 'x' => 10, 'y' => 20, 'w' => 300, 'h' => 200]],
         ])->assertOk()->assertJson(['saved' => 2]);
+        $this->assertSame(RoomKind::Kitchen, $floor->rooms()->sole()->kind);
+        $this->actingAs($admin)->get('/design-floors/'.$floor->id)->assertOk()->assertSee('Комната')->assertSee('"kind":"kitchen"', false);
 
         $floor->refresh();
         $this->assertSame(2, $floor->devices()->count());
@@ -223,8 +227,9 @@ class DesignProjectTest extends TestCase
                 ['kind' => 'toaster', 'x' => 100, 'y' => 200],
                 ['kind' => 'socket', 'x' => 1001, 'y' => -1, 'group' => 100],
             ],
+            'rooms' => [['kind' => 'garage', 'x' => 0, 'y' => 0, 'w' => 1, 'h' => 10]],
         ])->assertUnprocessable()->assertJsonValidationErrors([
-            'devices.0.kind', 'devices.1.x', 'devices.1.y', 'devices.1.group',
+            'devices.0.kind', 'devices.1.x', 'devices.1.y', 'devices.1.group', 'rooms.0.kind', 'rooms.0.w',
         ]);
 
         $this->actingAs(User::factory()->create())->putJson('/design-floors/'.$floor->id.'/layout', ['devices' => []])

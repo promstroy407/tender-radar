@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Enums\DeviceKind;
 use App\Enums\MountingMethod;
 use App\Enums\ObjectType;
+use App\Enums\RoomKind;
 use App\Enums\StoveType;
 use App\Enums\SupplyPhases;
 use App\Http\Requests\DesignBlankFloorRequest;
@@ -20,6 +21,7 @@ use App\Models\DesignDevice;
 use App\Models\DesignDocument;
 use App\Models\DesignFloor;
 use App\Models\DesignProject;
+use App\Models\DesignRoom;
 use App\Models\User;
 use App\Services\Design\Calculation\DesignCalculator;
 use App\Services\Design\Calculation\GroupColors;
@@ -189,7 +191,7 @@ class DesignProjectController extends Controller
 
     public function editFloor(DesignFloor $floor): View
     {
-        $floor->load(['project', 'devices']);
+        $floor->load(['project', 'devices', 'rooms']);
 
         // Трассы групп этого этажа по последней сохранённой расстановке — рисуются поверх плана.
         $calculation = $this->calculator->calculate($floor->project);
@@ -214,12 +216,16 @@ class DesignProjectController extends Controller
                 'y' => $device->y,
                 'group' => $device->group_no,
             ])->values()->all(),
+            'rooms' => $floor->rooms->map(fn (DesignRoom $room): array => [
+                'kind' => $room->kind->value, 'x' => $room->x, 'y' => $room->y, 'w' => $room->w, 'h' => $room->h,
+            ])->values()->all(),
+            'roomKinds' => RoomKind::cases(),
         ]);
     }
 
     public function saveLayout(DesignLayoutRequest $request, DesignFloor $floor): JsonResponse
     {
-        $this->projects->saveLayout($floor, $request->devices());
+        $this->projects->saveLayout($floor, $request->devices(), $request->rooms());
 
         return response()->json(['saved' => count($request->devices())]);
     }
