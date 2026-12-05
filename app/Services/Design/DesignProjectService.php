@@ -24,6 +24,7 @@ class DesignProjectService
         private readonly FilesystemFactory $storage,
         private readonly ConnectionInterface $db,
         private readonly PlanImageConverter $converter,
+        private readonly PlanImageCropper $cropper,
     ) {}
 
     /**
@@ -34,12 +35,68 @@ class DesignProjectService
         return DesignProject::query()->create($data + ['user_id' => $user->id]);
     }
 
-    public function addFloor(DesignProject $project, string $name, UploadedFile $plan): DesignFloor
+    /** Этаж без плана: чистый лист с прямоугольником дома заданных размеров. */
+    public function addBlankFloor(DesignProject $project, string $name, int $lengthMm, int $widthMm): DesignFloor
     {
-        $source = (string) $plan->getRealPath();
-        $image = $this->converter->prepare($source, (string) $plan->getClientOriginalExtension());
+        $blank = $this->cropper->blank($lengthMm, $widthMm);
+        $floor = $this->storeFloor($project, $name, ['path' => $blank['path'], 'extension' => 'png', 'width' => $blank['width'], 'height' => $blank['height']], null);
+        $floor->update([
+            'frame_x' => $blank['frame_x'],
+            'frame_y' => $blank['frame_y'],
+            'frame_w' => $blank['frame_w'],
+            'frame_h' => $blank['frame_h'],
+            'length_mm' => $lengthMm,
+            'width_mm' => $widthMm,
+        ]);
 
-        return $this->storeFloor($project, $name, $image, $source);
+        return $floor;
+    }
+
+    /**
+     * Рамка вокруг дома и его размеры: план обрезается по рамке с полем (на листе часто
+     * несколько планов), устройства сдвигаются вместе с ним, оказавшиеся за краем — убираются.
+     *
+     * @return int сколько устройств убрано за краем
+     */
+    public function frameFloor(DesignFloor $floor, int $x, int $y, int $w, int $h, int $lengthMm, int $widthMm): int
+    {
+        $disk = $this->storage->disk('local');
+        $crop = $this->cropper->crop($disk->path($floor->image_path), $x, $y, $w, $h);
+        $oldPath = $floor->image_path;
+        $newPath = $this->folder($floor->project).'/'.Str::uuid()->toString().'.png';
+        $this->putFile($newPath, $crop['path']);
+        @unlink($crop['path']);
+
+        $removed = $this->db->transaction(function () use ($floor, $crop, $newPath, $x, $y, $w, $h, $lengthMm, $widthMm): int {
+            $floor->update([
+                'image_path' => $newPath,
+                'image_width' => $crop['width'],
+                'image_height' => $crop['height'],
+                'frame_x' => $x - $crop['offset_x'],
+                'frame_y' => $y - $crop['offset_y'],
+                'frame_w' => $w,
+                'frame_h' => $h,
+                'length_mm' => $lengthMm,
+                'width_mm' => $widthMm,
+            ]);
+            $removed = 0;
+            foreach ($floor->devices()->get() as $device) {
+                $dx = $device->x - $crop['offset_x'];
+                $dy = $device->y - $crop['offset_y'];
+                if ($dx < 0 || $dy < 0 || $dx > $crop['width'] || $dy > $crop['height']) {
+                    $device->delete();
+                    $removed++;
+
+                    continue;
+                }
+                $device->update(['x' => $dx, 'y' => $dy]);
+            }
+
+            return $removed;
+        });
+        $disk->delete($oldPath);
+
+        return $removed;
     }
 
     /**
@@ -123,14 +180,13 @@ class DesignProjectService
     }
 
     /**
-     * Сохраняет масштаб и заменяет список устройств этажа целиком.
+     * Заменяет список устройств этажа целиком.
      *
      * @param  list<array{kind: DeviceKind, x: int, y: int, group: int|null}>  $devices
      */
-    public function saveLayout(DesignFloor $floor, ?int $scalePx, ?int $scaleMm, array $devices): void
+    public function saveLayout(DesignFloor $floor, array $devices): void
     {
-        $this->db->transaction(function () use ($floor, $scalePx, $scaleMm, $devices): void {
-            $floor->update(['scale_px' => $scalePx, 'scale_mm' => $scaleMm]);
+        $this->db->transaction(function () use ($floor, $devices): void {
             $floor->devices()->delete();
             $now = Carbon::now();
             $rows = [];

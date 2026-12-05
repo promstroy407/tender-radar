@@ -9,9 +9,10 @@ use App\Enums\MountingMethod;
 use App\Enums\ObjectType;
 use App\Enums\StoveType;
 use App\Enums\SupplyPhases;
+use App\Http\Requests\DesignBlankFloorRequest;
 use App\Http\Requests\DesignDocumentFloorRequest;
 use App\Http\Requests\DesignDocumentRequest;
-use App\Http\Requests\DesignFloorRequest;
+use App\Http\Requests\DesignFrameRequest;
 use App\Http\Requests\DesignLayoutRequest;
 use App\Http\Requests\DesignProjectRequest;
 use App\Models\DesignDevice;
@@ -90,15 +91,30 @@ class DesignProjectController extends Controller
         return redirect()->route('calculator.show', $estimate)->with('status', 'Объёмы проекта переданы в калькулятор — цены подставлены из прайса.');
     }
 
-    public function addFloor(DesignFloorRequest $request, DesignProject $project): RedirectResponse
+    /** Этаж без плана: чистый лист с прямоугольником дома. */
+    public function addBlankFloor(DesignBlankFloorRequest $request, DesignProject $project): RedirectResponse
     {
+        $floor = $this->projects->addBlankFloor($project, $request->floorName(), $request->lengthMm(), $request->widthMm());
+
+        return redirect()->route('design.floors.edit', $floor)->with('status', 'Этаж «'.$floor->name.'» создан без плана — расставляйте оборудование внутри прямоугольника дома.');
+    }
+
+    /** Рамка вокруг дома и его размеры: план обрезается по рамке, метры считаются от размеров. */
+    public function frameFloor(DesignFrameRequest $request, DesignFloor $floor): RedirectResponse
+    {
+        $frame = $request->frame();
         try {
-            $floor = $this->projects->addFloor($project, $request->floorName(), $request->plan());
+            $removed = $this->projects->frameFloor($floor, $frame['x'], $frame['y'], $frame['w'], $frame['h'], $request->lengthMm(), $request->widthMm());
         } catch (PlanImageException $e) {
-            return back()->withErrors(['plan' => $e->getMessage()])->withInput();
+            return back()->withErrors(['frame' => $e->getMessage()]);
         }
 
-        return redirect()->route('design.floors.edit', $floor)->with('status', 'План загружен. Сначала задайте масштаб.');
+        $status = 'Размеры дома заданы, план обрезан по рамке. Теперь расставляйте оборудование.';
+        if ($removed > 0) {
+            $status .= ' Убрано устройств за рамкой: '.$removed.'.';
+        }
+
+        return redirect()->route('design.floors.edit', $floor)->with('status', $status);
     }
 
     /** PDF проекта целиком: сохраняем и показываем страницы — какая из них какой этаж. */
@@ -129,7 +145,7 @@ class DesignProjectController extends Controller
             return back()->withErrors(['page' => $e->getMessage()]);
         }
 
-        return redirect()->route('design.floors.edit', $floor)->with('status', 'Этаж «'.$floor->name.'» создан со страницы '.$request->page().'. Задайте масштаб.');
+        return redirect()->route('design.floors.edit', $floor)->with('status', 'Этаж «'.$floor->name.'» создан со страницы '.$request->page().'. Обведите рамкой нужный план дома.');
     }
 
     public function destroyDocument(DesignDocument $document): RedirectResponse
@@ -161,7 +177,7 @@ class DesignProjectController extends Controller
 
     public function saveLayout(DesignLayoutRequest $request, DesignFloor $floor): JsonResponse
     {
-        $this->projects->saveLayout($floor, $request->scalePx(), $request->scaleMm(), $request->devices());
+        $this->projects->saveLayout($floor, $request->devices());
 
         return response()->json(['saved' => count($request->devices())]);
     }

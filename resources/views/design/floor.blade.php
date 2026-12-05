@@ -1,224 +1,340 @@
 @extends('layouts.app')
 
 @section('title', $floor->name.' — '.$floor->project->name)
-@section('main_class', 'wide')
+@section('main_class', 'wide editor-page')
 
 @section('top')
     <div class="top-row">
         <div>
             <h1>{{ $floor->name }}</h1>
-            <p class="sub">{{ $floor->project->name }}</p>
+            <p class="sub">{{ $floor->project->name }}@if ($floor->hasScale()) · дом {{ number_format((int) $floor->length_mm, 0, ',', ' ') }} × {{ number_format((int) $floor->width_mm, 0, ',', ' ') }} мм @endif</p>
         </div>
-        <a class="button secondary small" href="{{ route('design.show', $floor->project) }}">К проекту</a>
+        <a class="button secondary small" href="{{ route('design.show', $floor->project) }}#raschet">К проекту и расчёту</a>
     </div>
+@endsection
+
+{{-- Без нижнего меню: всё место — плану. --}}
+@section('bottom')
 @endsection
 
 @section('content')
     <style>
-        main.wide { max-width:1400px; }
-        .editor { display:grid; grid-template-columns:220px minmax(0,1fr); gap:10px; align-items:start; }
-        .palette { display:flex; flex-direction:column; gap:6px; position:sticky; top:8px; }
-        .palette button { justify-content:flex-start; gap:8px; min-height:36px; font-size:13px; padding:0 10px; }
+        main.editor-page { max-width:none; padding:8px 12px 12px; }
+        .editor { display:grid; grid-template-columns:190px minmax(0,1fr); gap:8px; height:calc(100dvh - 120px); min-height:420px; }
+        .palette { display:flex; flex-direction:column; gap:4px; overflow-y:auto; }
+        .palette button { justify-content:flex-start; gap:6px; min-height:32px; font-size:13px; padding:0 8px; }
         .palette button[aria-pressed="true"] { outline:3px solid var(--ink); }
-        .palette .mark { display:inline-flex; min-width:30px; justify-content:center; border-radius:6px; background:#fff; color:var(--ink); font-size:11px; padding:2px 4px; }
-        .canvas { overflow:auto; border:1px solid var(--line); border-radius:12px; background:#fff; max-height:78vh; touch-action:none; }
-        .canvas svg { display:block; cursor:crosshair; }
-        .hint { font-size:13px; }
-        #scale-form[hidden] { display:none !important; }
-        @media (max-width:800px) { .editor { grid-template-columns:1fr; } .palette { position:static; flex-direction:row; flex-wrap:wrap; } }
+        .palette .mark { display:inline-flex; min-width:28px; justify-content:center; border-radius:6px; background:#fff; color:var(--ink); font-size:11px; padding:1px 3px; }
+        .palette label { font-size:12px; }
+        .work { display:flex; flex-direction:column; gap:6px; min-height:0; }
+        .bar { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+        .bar .hint { flex:1; min-width:200px; font-size:13px; margin:0; }
+        .canvas { flex:1; min-height:0; border:1px solid var(--line); border-radius:12px; background:#fff; overflow:hidden; touch-action:none; position:relative; }
+        .canvas svg { display:block; width:100%; height:100%; cursor:crosshair; user-select:none; }
+        .canvas svg.panning { cursor:grabbing; }
+        .frame-form { display:flex; gap:8px; align-items:end; flex-wrap:wrap; background:var(--hotbg, #fff4e5); border-radius:10px; padding:8px 10px; }
+        .frame-form[hidden] { display:none; }
+        .frame-form label { font-size:13px; }
+        .frame-form input { width:130px; }
+        @media (max-width:800px) {
+            .editor { grid-template-columns:1fr; grid-template-rows:auto minmax(0,1fr); }
+            .palette { flex-direction:row; overflow-x:auto; overflow-y:hidden; }
+            .palette button { flex:none; }
+        }
     </style>
 
-    <section class="card">
-        <p class="hint" id="hint" role="status"></p>
-        <form id="scale-form" hidden style="display:flex;gap:6px;align-items:end;flex-wrap:wrap">
-            <label style="font-size:13px">Длина отрезка, мм
-                <input type="number" id="scale-mm" min="100" max="200000" step="1" inputmode="numeric" placeholder="например, 6000" style="width:160px">
-            </label>
-            <button type="submit" class="small">Применить масштаб</button>
-            <button type="button" class="secondary small" id="scale-cancel">Отмена</button>
-        </form>
-        <div class="between" style="flex-wrap:wrap">
-            <span class="muted" id="scale-info"></span>
-            <span style="display:flex;gap:6px;align-items:center">
-                <button type="button" class="secondary small" id="zoom-out" aria-label="Уменьшить">−</button>
-                <button type="button" class="secondary small" id="zoom-in" aria-label="Увеличить">+</button>
-                <button type="button" id="save">Сохранить</button>
-            </span>
-        </div>
-    </section>
+    @if ($errors->any())
+        <div class="flash err" role="alert">{{ $errors->first() }}</div>
+    @endif
 
     <div class="editor">
-        <div class="palette" role="toolbar" aria-label="Инструменты">
-            <button type="button" class="secondary" data-tool="scale"><span class="mark">↔</span>Масштаб</button>
-            <button type="button" class="secondary" data-tool="select"><span class="mark">✥</span>Двигать / удалить</button>
+        <div class="palette" role="toolbar" aria-label="Что ставить">
+            <button type="button" class="secondary" id="frame-tool" data-frame="1"><span class="mark">▭</span>{{ $floor->hasScale() ? 'Рамка и размеры' : 'Обвести дом' }}</button>
             @foreach ($kinds as $kind)
-                <button type="button" class="secondary" data-tool="{{ $kind->value }}"><span class="mark">{{ $kind->mark() }}</span>{{ $kind->label() }}</button>
+                <button type="button" class="secondary" data-tool="{{ $kind->value }}" @disabled(! $floor->hasScale())><span class="mark">{{ $kind->mark() }}</span>{{ $kind->label() }}</button>
             @endforeach
-            <label style="font-size:13px">Группа для новых
+            <label>Группа для новых и выбранного
                 <input type="number" id="group" min="1" max="99" placeholder="авто" inputmode="numeric">
             </label>
-            <button type="button" class="secondary small" id="delete" disabled>Удалить выбранное</button>
+            <button type="button" class="secondary" id="delete" disabled>Удалить выбранное</button>
         </div>
-        <div class="canvas" id="canvas">
-            <svg id="plan" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ $floor->image_width }} {{ $floor->image_height }}" width="{{ $floor->image_width }}" height="{{ $floor->image_height }}">
-                <image href="{{ route('design.floors.image', $floor) }}" x="0" y="0" width="{{ $floor->image_width }}" height="{{ $floor->image_height }}"/>
-                <g id="scale-layer"></g>
-                <g id="device-layer"></g>
-            </svg>
+
+        <div class="work">
+            <div class="bar">
+                <p class="hint" id="hint" role="status"></p>
+                <button type="button" class="secondary small" id="zoom-out" aria-label="Отдалить">−</button>
+                <button type="button" class="secondary small" id="zoom-in" aria-label="Приблизить">+</button>
+                <button type="button" class="secondary small" id="zoom-fit">Весь план</button>
+                <button type="button" class="small" id="save" @disabled(! $floor->hasScale())>Сохранить</button>
+            </div>
+
+            <form class="frame-form" id="frame-form" method="post" action="{{ route('design.floors.frame', $floor) }}" hidden>
+                @csrf
+                @method('put')
+                <input type="hidden" name="x" id="frame-x">
+                <input type="hidden" name="y" id="frame-y">
+                <input type="hidden" name="w" id="frame-w">
+                <input type="hidden" name="h" id="frame-h">
+                <label>Длина дома (слева направо), мм
+                    <input type="number" name="length_mm" min="1000" max="100000" step="1" inputmode="numeric" placeholder="например, 10250" value="{{ $floor->length_mm }}" required>
+                </label>
+                <label>Ширина дома (сверху вниз), мм
+                    <input type="number" name="width_mm" min="1000" max="100000" step="1" inputmode="numeric" placeholder="например, 7740" value="{{ $floor->width_mm }}" required>
+                </label>
+                <button type="submit">Готово</button>
+                <button type="button" class="secondary" id="frame-cancel">Отмена</button>
+                <span class="muted" style="font-size:12px;flex-basis:100%">Размеры — по наружным стенам, обычно они подписаны на плане (крайние размерные цепочки). План обрежется по рамке с небольшим полем.</span>
+            </form>
+
+            <div class="canvas" id="canvas">
+                <svg id="plan" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {{ $floor->image_width }} {{ $floor->image_height }}" preserveAspectRatio="xMidYMid meet">
+                    <image href="{{ route('design.floors.image', $floor) }}?v={{ $floor->updated_at?->timestamp }}" x="0" y="0" width="{{ $floor->image_width }}" height="{{ $floor->image_height }}"/>
+                    <g id="frame-layer"></g>
+                    <g id="device-layer"></g>
+                </svg>
+            </div>
         </div>
     </div>
 @endsection
+
+@php
+    $savedFrame = $floor->hasScale()
+        ? ['x' => $floor->frame_x, 'y' => $floor->frame_y, 'w' => $floor->frame_w, 'h' => $floor->frame_h, 'l' => $floor->length_mm, 'b' => $floor->width_mm]
+        : null;
+@endphp
 
 @push('scripts')
 <script>
 (() => {
     const kinds = @json(collect($kinds)->mapWithKeys(fn ($k) => [$k->value => ['mark' => $k->mark(), 'label' => $k->label()]]));
+    const W = {{ $floor->image_width }}, H = {{ $floor->image_height }};
+    const savedFrame = {{ \Illuminate\Support\Js::from($savedFrame) }};
     const state = {
         devices: @json($devices),
-        scalePx: @json($floor->scale_px),
-        scaleMm: @json($floor->scale_mm),
-        tool: null, selected: null, zoom: 1, dirty: false, scaleStart: null,
+        tool: null, selected: null, dirty: false,
+        framing: savedFrame === null, frame: null,
+        view: { x: 0, y: 0, w: W, h: H },
     };
-    const W = {{ $floor->image_width }}, H = {{ $floor->image_height }};
-    // Значок — около 14 экранных пикселей при любом увеличении.
-    let R = 14;
     const svg = document.getElementById('plan');
     const layer = document.getElementById('device-layer');
-    const scaleLayer = document.getElementById('scale-layer');
+    const frameLayer = document.getElementById('frame-layer');
     const hint = document.getElementById('hint');
+    const frameForm = document.getElementById('frame-form');
     const NS = 'http://www.w3.org/2000/svg';
     const colors = ['#b8860b','#1565c0','#6a1b9a','#2e7d32','#c62828','#ef6c00','#00838f','#283593','#558b2f','#ad1457','#00695c','#4527a0','#9e2a52'];
+    const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
+    // Сколько единиц плана в одном пикселе экрана — значки рисуются постоянного экранного размера.
+    const unit = () => {
+        const r = svg.getBoundingClientRect();
+        return Math.max(state.view.w / (r.width || 1), state.view.h / (r.height || 1));
+    };
     const point = (e) => {
         const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
         const m = p.matrixTransform(svg.getScreenCTM().inverse());
         return { x: Math.min(W, Math.max(0, Math.round(m.x))), y: Math.min(H, Math.max(0, Math.round(m.y))) };
     };
-    const setHint = () => {
-        if (!scaleForm.hidden) return;
-        const t = state.tool;
-        hint.textContent = !state.scalePx
-            ? 'Шаг 1. Выберите «Масштаб», щёлкните по двум концам стены известной длины и введите её длину в мм.'
-            : t === 'scale' ? 'Щёлкните по двум концам стены известной длины.'
-            : t === 'select' ? 'Перетащите устройство мышкой. Щелчок — выбрать, клавиша Delete — удалить.'
-            : t ? 'Щёлкайте по плану, где стоит «' + kinds[t].label + '».'
-            : 'Выберите слева, что ставить. Не забудьте «Сохранить».';
-        const info = document.getElementById('scale-info');
-        info.textContent = state.scalePx
-            ? 'Масштаб: ' + state.scaleMm + ' мм = ' + state.scalePx + ' пикс. · устройств: ' + state.devices.length + (state.dirty ? ' · есть несохранённое' : '')
-            : 'Масштаб не задан · устройств: ' + state.devices.length;
+    const el = (name, attrs) => {
+        const n = document.createElementNS(NS, name);
+        Object.entries(attrs).forEach(([k, v]) => n.setAttribute(k, v));
+        return n;
     };
+
+    const setHint = (text) => {
+        if (text) { hint.textContent = text; return; }
+        const t = state.tool;
+        hint.textContent = state.framing
+            ? (state.frame ? 'Рамка есть. Впишите длину и ширину дома ниже и нажмите «Готово». Нарисовать заново — просто протяните мышкой ещё раз.'
+                : 'Шаг 1. Обведите дом рамкой: зажмите мышку в одном углу наружных стен и протяните до противоположного. Колесо мыши — приблизить, перетаскивание с пробелом или правой кнопкой — двигать план.')
+            : t ? 'Щёлкайте по плану, где стоит «' + kinds[t].label + '». Колесо — приблизить, перетаскивание — двигать план.'
+            : 'Выберите слева, что ставить. Значок можно перетащить; выбранный удаляется клавишей Delete. Устройств: ' + state.devices.length + (state.dirty ? ' · есть несохранённое' : '');
+    };
+
     const render = () => {
+        const u = unit();
+        const R = 9 * u;
+        frameLayer.replaceChildren();
+        const f = state.framing ? state.frame : savedFrame;
+        if (f) {
+            frameLayer.append(el('rect', { x: f.x, y: f.y, width: f.w, height: f.h, fill: state.framing ? 'rgba(21,101,192,0.08)' : 'none', stroke: '#1565c0', 'stroke-width': 2 * u, 'stroke-dasharray': (8 * u) + ' ' + (5 * u) }));
+            if (!state.framing && f.l) {
+                const t = el('text', { x: f.x + f.w / 2, y: f.y - 6 * u, 'text-anchor': 'middle', 'font-size': 13 * u, 'font-family': 'sans-serif', fill: '#1565c0' });
+                t.textContent = fmt(f.l) + ' × ' + fmt(f.b) + ' мм';
+                frameLayer.append(t);
+            }
+        }
         layer.replaceChildren();
         state.devices.forEach((d, i) => {
-            const g = document.createElementNS(NS, 'g');
-            g.dataset.index = i;
-            const c = document.createElementNS(NS, 'circle');
-            c.setAttribute('cx', d.x); c.setAttribute('cy', d.y); c.setAttribute('r', R);
-            c.setAttribute('fill', d.group ? colors[(d.group - 1) % colors.length] : '#455a64');
-            c.setAttribute('fill-opacity', '0.85');
-            c.setAttribute('stroke', i === state.selected ? '#000' : '#fff');
-            c.setAttribute('stroke-width', i === state.selected ? R / 3 : R / 6);
-            const t = document.createElementNS(NS, 'text');
-            t.setAttribute('x', d.x); t.setAttribute('y', d.y + R * 0.35);
-            t.setAttribute('text-anchor', 'middle'); t.setAttribute('font-size', R * 0.9);
-            t.setAttribute('font-family', 'sans-serif'); t.setAttribute('fill', '#fff'); t.setAttribute('pointer-events', 'none');
+            const g = el('g', { 'data-index': i });
+            g.append(el('circle', { cx: d.x, cy: d.y, r: R, fill: d.group ? colors[(d.group - 1) % colors.length] : '#455a64', 'fill-opacity': 0.9, stroke: i === state.selected ? '#000' : '#fff', 'stroke-width': (i === state.selected ? 3 : 1.5) * u }));
+            const t = el('text', { x: d.x, y: d.y + 3.2 * u, 'text-anchor': 'middle', 'font-size': 8.5 * u, 'font-family': 'sans-serif', 'font-weight': 600, fill: '#fff', 'pointer-events': 'none' });
             t.textContent = (kinds[d.kind]?.mark || '?') + (d.group ? d.group : '');
-            const title = document.createElementNS(NS, 'title');
+            const title = el('title', {});
             title.textContent = (kinds[d.kind]?.label || d.kind) + (d.group ? ', группа ' + d.group : '');
-            g.append(c, t, title);
+            g.append(t, title);
             layer.append(g);
         });
         document.getElementById('delete').disabled = state.selected === null;
         setHint();
     };
-    const drawScale = (a, b) => {
-        scaleLayer.replaceChildren();
-        if (!a) return;
-        const l = document.createElementNS(NS, 'line');
-        l.setAttribute('x1', a.x); l.setAttribute('y1', a.y);
-        l.setAttribute('x2', (b || a).x); l.setAttribute('y2', (b || a).y);
-        l.setAttribute('stroke', '#d32f2f'); l.setAttribute('stroke-width', R / 3);
-        scaleLayer.append(l);
+    const applyView = () => {
+        const v = state.view;
+        svg.setAttribute('viewBox', v.x + ' ' + v.y + ' ' + v.w + ' ' + v.h);
+        render();
     };
-    const changed = () => { state.dirty = true; render(); };
+    const zoomAt = (factor, cx, cy) => {
+        const v = state.view;
+        const w = Math.min(W * 1.5, Math.max(W / 40, v.w / factor));
+        const h = w * v.h / v.w;
+        state.view = { x: cx - (cx - v.x) * w / v.w, y: cy - (cy - v.y) * h / v.h, w, h };
+        applyView();
+    };
+    const fit = () => { state.view = { x: 0, y: 0, w: W, h: H }; applyView(); };
+    const center = () => ({ x: state.view.x + state.view.w / 2, y: state.view.y + state.view.h / 2 });
 
-    document.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => {
-        state.tool = state.tool === b.dataset.tool ? null : b.dataset.tool;
-        state.scaleStart = null; drawScale(null);
+    svg.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+        const m = p.matrixTransform(svg.getScreenCTM().inverse());
+        zoomAt(e.deltaY < 0 ? 1.2 : 1 / 1.2, m.x, m.y);
+    }, { passive: false });
+    document.getElementById('zoom-in').addEventListener('click', () => { const c = center(); zoomAt(1.4, c.x, c.y); });
+    document.getElementById('zoom-out').addEventListener('click', () => { const c = center(); zoomAt(1 / 1.4, c.x, c.y); });
+    document.getElementById('zoom-fit').addEventListener('click', fit);
+    window.addEventListener('resize', render);
+
+    const setTool = (tool) => {
+        state.tool = tool;
         document.querySelectorAll('[data-tool]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.tool === state.tool)));
         setHint();
-    }));
+    };
+    document.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(state.tool === b.dataset.tool ? null : b.dataset.tool)));
 
-    let drag = null;
+    const startFraming = () => {
+        state.framing = true; state.frame = null; setTool(null);
+        frameForm.hidden = true;
+        render();
+    };
+    document.getElementById('frame-tool').addEventListener('click', () => {
+        if (savedFrame && !confirm('Обвести дом заново? План обрежется по новой рамке, устройства за ней удалятся.')) return;
+        startFraming();
+    });
+    document.getElementById('frame-cancel').addEventListener('click', () => {
+        if (!savedFrame) { state.frame = null; frameForm.hidden = true; render(); return; }
+        state.framing = false; state.frame = null; frameForm.hidden = true; render();
+    });
+
+    // Жесты: перетаскивание пустого места двигает план; щелчок без сдвига — ставит устройство;
+    // в режиме рамки протяжка рисует рамку (двигать план — правой кнопкой или с пробелом).
+    let gesture = null;
+    let space = false;
+    const pointers = new Map();
+    document.addEventListener('keydown', (e) => { if (e.code === 'Space' && e.target === document.body) { space = true; e.preventDefault(); } });
+    document.addEventListener('keyup', (e) => { if (e.code === 'Space') space = false; });
+    svg.addEventListener('contextmenu', (e) => e.preventDefault());
+
     svg.addEventListener('pointerdown', (e) => {
+        pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        svg.setPointerCapture(e.pointerId);
+        if (pointers.size === 2) {
+            const [a, b] = [...pointers.values()];
+            gesture = { type: 'pinch', dist: Math.hypot(a.x - b.x, a.y - b.y) };
+            return;
+        }
         const p = point(e);
         const g = e.target.closest('g[data-index]');
-        if (state.tool === 'select' || (!state.tool && g)) {
-            state.selected = g ? Number(g.dataset.index) : null;
-            if (g) { drag = { index: state.selected }; svg.setPointerCapture(e.pointerId); }
+        const pan = e.button === 2 || e.button === 1 || space;
+        if (!pan && !state.framing && g) {
+            state.selected = Number(g.dataset.index);
+            const d = state.devices[state.selected];
+            document.getElementById('group').value = d.group || '';
+            gesture = { type: 'device', index: state.selected, moved: false };
             render();
             return;
         }
-        if (state.tool === 'scale') {
-            if (!state.scaleStart) { state.scaleStart = p; drawScale(p); return; }
-            const a = state.scaleStart; drawScale(a, p); state.scaleStart = null;
-            const px = Math.round(Math.hypot(p.x - a.x, p.y - a.y));
-            if (px < 10) { hint.textContent = 'Слишком короткий отрезок — щёлкните по концам длинной стены.'; return; }
-            state.pendingScalePx = px;
-            scaleForm.hidden = false;
-            document.getElementById('scale-mm').focus();
+        if (!pan && state.framing) {
+            gesture = { type: 'frame', start: p };
+            state.frame = { x: p.x, y: p.y, w: 0, h: 0 };
+            frameForm.hidden = true;
+            render();
             return;
         }
-        if (state.tool && kinds[state.tool]) {
-            const group = parseInt(document.getElementById('group').value, 10);
-            state.devices.push({ kind: state.tool, x: p.x, y: p.y, group: group >= 1 && group <= 99 ? group : null });
-            state.selected = state.devices.length - 1;
-            changed();
-        }
+        gesture = { type: 'pan', sx: e.clientX, sy: e.clientY, view: { ...state.view }, moved: false, place: !pan ? p : null };
     });
     svg.addEventListener('pointermove', (e) => {
-        if (!drag) return;
-        const p = point(e);
-        Object.assign(state.devices[drag.index], p);
-        state.dirty = true; render();
+        if (!gesture) return;
+        if (pointers.has(e.pointerId)) pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (gesture.type === 'pinch' && pointers.size === 2) {
+            const [a, b] = [...pointers.values()];
+            const dist = Math.hypot(a.x - b.x, a.y - b.y);
+            const c = center();
+            zoomAt(dist / (gesture.dist || dist), c.x, c.y);
+            gesture.dist = dist;
+            return;
+        }
+        if (gesture.type === 'device') {
+            Object.assign(state.devices[gesture.index], point(e));
+            gesture.moved = true; state.dirty = true; render();
+            return;
+        }
+        if (gesture.type === 'frame') {
+            const p = point(e); const s = gesture.start;
+            state.frame = { x: Math.min(s.x, p.x), y: Math.min(s.y, p.y), w: Math.abs(p.x - s.x), h: Math.abs(p.y - s.y) };
+            render();
+            return;
+        }
+        if (gesture.type === 'pan') {
+            const dx = e.clientX - gesture.sx, dy = e.clientY - gesture.sy;
+            if (Math.abs(dx) + Math.abs(dy) > 4) { gesture.moved = true; svg.classList.add('panning'); }
+            if (!gesture.moved) return;
+            const u = unit();
+            state.view = { ...gesture.view, x: gesture.view.x - dx * u, y: gesture.view.y - dy * u };
+            applyView();
+        }
     });
-    svg.addEventListener('pointerup', () => { drag = null; });
-
-    const scaleForm = document.getElementById('scale-form');
-    scaleForm.addEventListener('submit', (e) => {
-        e.preventDefault();
-        const mm = parseInt(document.getElementById('scale-mm').value, 10);
-        if (!(mm >= 100 && mm <= 200000)) { hint.textContent = 'Введите длину от 100 до 200 000 мм.'; return; }
-        state.scalePx = state.pendingScalePx; state.scaleMm = mm;
-        scaleForm.hidden = true; drawScale(null); changed();
-    });
-    document.getElementById('scale-cancel').addEventListener('click', () => { scaleForm.hidden = true; drawScale(null); setHint(); });
+    const finish = (e) => {
+        pointers.delete(e.pointerId);
+        svg.classList.remove('panning');
+        if (!gesture) return;
+        const done = gesture; gesture = null;
+        if (done.type === 'frame') {
+            const f = state.frame;
+            if (!f || f.w < 20 || f.h < 20) { state.frame = null; render(); setHint('Рамка слишком маленькая — протяните мышкой от угла до угла дома.'); return; }
+            ['x', 'y', 'w', 'h'].forEach((k) => { document.getElementById('frame-' + k).value = f[k]; });
+            frameForm.hidden = false;
+            frameForm.querySelector('[name=length_mm]').focus();
+            render();
+            return;
+        }
+        if (done.type === 'pan' && !done.moved) {
+            if (state.tool && kinds[state.tool] && done.place) {
+                const group = parseInt(document.getElementById('group').value, 10);
+                state.devices.push({ kind: state.tool, x: done.place.x, y: done.place.y, group: group >= 1 && group <= 99 ? group : null });
+                state.selected = state.devices.length - 1;
+                state.dirty = true;
+            } else {
+                state.selected = null;
+            }
+            render();
+        }
+    };
+    svg.addEventListener('pointerup', finish);
+    svg.addEventListener('pointercancel', finish);
 
     const removeSelected = () => {
         if (state.selected === null) return;
-        state.devices.splice(state.selected, 1); state.selected = null; changed();
+        state.devices.splice(state.selected, 1); state.selected = null; state.dirty = true; render();
     };
     document.getElementById('delete').addEventListener('click', removeSelected);
     document.addEventListener('keydown', (e) => {
         if ((e.key === 'Delete' || e.key === 'Backspace') && e.target === document.body) { e.preventDefault(); removeSelected(); }
+        if (e.key === 'Escape') { setTool(null); state.selected = null; render(); }
     });
     document.getElementById('group').addEventListener('change', (e) => {
         if (state.selected === null) return;
         const g = parseInt(e.target.value, 10);
-        state.devices[state.selected].group = g >= 1 && g <= 99 ? g : null; changed();
+        state.devices[state.selected].group = g >= 1 && g <= 99 ? g : null; state.dirty = true; render();
     });
-
-    const applyZoom = () => {
-        svg.setAttribute('width', Math.round(W * state.zoom)); svg.setAttribute('height', Math.round(H * state.zoom));
-        R = 14 / state.zoom; render();
-    };
-    document.getElementById('zoom-in').addEventListener('click', () => { state.zoom = Math.min(4, state.zoom * 1.25); applyZoom(); });
-    document.getElementById('zoom-out').addEventListener('click', () => { state.zoom = Math.max(0.1, state.zoom / 1.25); applyZoom(); });
-    // Сначала план целиком по ширине окна.
-    const box = document.getElementById('canvas');
-    state.zoom = Math.min(1, (box.clientWidth - 2) / W, (window.innerHeight * 0.78 - 2) / H) || 1;
-    applyZoom();
 
     const save = async () => {
         const button = document.getElementById('save');
@@ -227,18 +343,17 @@
             const response = await fetch(@json(route('design.floors.layout', $floor)), {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token()) },
-                body: JSON.stringify({ scale_px: state.scalePx, scale_mm: state.scaleMm, devices: state.devices }),
+                body: JSON.stringify({ devices: state.devices }),
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
-                const first = data.errors ? Object.values(data.errors)[0][0] : 'Не сохранилось, попробуйте ещё раз.';
-                hint.textContent = first;
+                setHint(data.errors ? Object.values(data.errors)[0][0] : 'Не сохранилось, попробуйте ещё раз.');
                 return;
             }
-            state.dirty = false; setHint();
-            hint.textContent = 'Сохранено: ' + data.saved + ' устройств.';
+            state.dirty = false;
+            setHint('Сохранено: ' + data.saved + ' устройств. Когда расставите все этажи — «К проекту и расчёту» вверху: там группы, кабели, работы и материалы.');
         } catch (err) {
-            hint.textContent = 'Нет связи с сервером — расстановка не сохранена, попробуйте ещё раз.';
+            setHint('Нет связи с сервером — расстановка не сохранена, попробуйте ещё раз.');
         } finally {
             button.disabled = false;
         }
@@ -246,7 +361,12 @@
     document.getElementById('save').addEventListener('click', save);
     window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
-    render();
+    // Если рамка уже есть — сразу приближаем к дому.
+    if (savedFrame) {
+        const m = Math.max(savedFrame.w, savedFrame.h) * 0.08;
+        state.view = { x: savedFrame.x - m, y: savedFrame.y - m, w: savedFrame.w + 2 * m, h: savedFrame.h + 2 * m };
+    }
+    applyView();
 })();
 </script>
 @endpush

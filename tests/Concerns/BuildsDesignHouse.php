@@ -45,8 +45,13 @@ trait BuildsDesignHouse
         return DesignFloor::factory()->for($project, 'project')->create([
             'name' => $name,
             'position' => $position,
-            'scale_px' => 100,
-            'scale_mm' => 1000,
+            // Рамка 100 px = дом 1000 мм: 1 px = 10 мм.
+            'frame_x' => 0,
+            'frame_y' => 0,
+            'frame_w' => 100,
+            'frame_h' => 100,
+            'length_mm' => 1000,
+            'width_mm' => 1000,
         ]);
     }
 

@@ -7,13 +7,16 @@ namespace App\Services\Design;
 use Illuminate\Process\Factory as ProcessFactory;
 
 /**
- * Готовит картинку плана: PDF — выбранная страница в PNG (pdftoppm, 150 dpi),
+ * Готовит картинку плана: PDF — выбранная страница в PNG (pdftoppm, 200 dpi),
  * картинка — как есть. Возвращает путь к картинке и её размер в пикселях.
  */
 class PlanImageConverter
 {
-    /** 150 dpi: на А3 это ~2500 px — линии видны, файл не огромный. */
-    private const PDF_DPI = 150;
+    /**
+     * 200 dpi: на А3 это ~3300 px. На листе часто несколько планов — после обрезки
+     * по рамке дома у одного плана остаётся ~1000–1500 px, линии видны при приближении.
+     */
+    private const PDF_DPI = 200;
 
     /** Миниатюры страниц для выбора: А3 — около 650 px. */
     private const THUMB_DPI = 40;

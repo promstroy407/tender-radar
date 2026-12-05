@@ -18,14 +18,30 @@
         @if ($project->customer) <p>Заказчик: {{ $project->customer }}</p> @endif
     </section>
 
+    <section class="card">
+        <h3 class="section-title">Как работать</h3>
+        <p class="muted">1. Загрузите PDF проекта и под страницей с планом нажмите «Сделать этажом» — для каждого этажа. Плана нет — создайте этаж по размерам дома (внизу). 2. В редакторе обведите дом рамкой и впишите его длину и ширину. 3. Расставьте щит, розетки, выключатели, светильники. 4. Расчёт, работы и материалы появятся ниже на этой странице.</p>
+    </section>
+
     @foreach ($project->floors as $floor)
         <article class="card">
             <div class="between">
                 <h2 style="font-size:15px;font-weight:600">{{ $floor->name }}</h2>
-                <span class="muted">устройств: {{ $floor->devices->count() }}{{ $floor->hasScale() ? '' : ' · масштаб не задан' }}</span>
+                <span class="muted">устройств: {{ $floor->devices->count() }}{{ $floor->hasScale() ? ' · дом '.number_format((int) $floor->length_mm, 0, ',', ' ').' × '.number_format((int) $floor->width_mm, 0, ',', ' ').' мм' : ' · дом не обведён' }}</span>
             </div>
-            <a href="{{ route('design.floors.edit', $floor) }}">
-                <img src="{{ route('design.floors.image', $floor) }}" alt="План: {{ $floor->name }}" style="width:100%;border:1px solid var(--line);border-radius:10px;background:#fff" loading="lazy">
+            <a href="{{ route('design.floors.edit', $floor) }}" aria-label="Открыть редактор: {{ $floor->name }}">
+                @php
+                    $view = $floor->hasScale()
+                        ? [max(0, (int) $floor->frame_x - 40), max(0, (int) $floor->frame_y - 40), (int) $floor->frame_w + 80, (int) $floor->frame_h + 80]
+                        : [0, 0, $floor->image_width, $floor->image_height];
+                    $r = max($view[2], $view[3]) / 110;
+                @endphp
+                <svg viewBox="{{ implode(' ', $view) }}" style="width:100%;max-height:420px;border:1px solid var(--line);border-radius:10px;background:#fff;display:block" role="img" aria-label="План: {{ $floor->name }}, устройств {{ $floor->devices->count() }}">
+                    <image href="{{ route('design.floors.image', $floor) }}?v={{ $floor->updated_at?->timestamp }}" x="0" y="0" width="{{ $floor->image_width }}" height="{{ $floor->image_height }}"/>
+                    @foreach ($floor->devices as $device)
+                        <circle cx="{{ $device->x }}" cy="{{ $device->y }}" r="{{ $r }}" fill="#1565c0" fill-opacity="0.85" stroke="#fff" stroke-width="{{ $r / 5 }}"><title>{{ $device->kind->label() }}</title></circle>
+                    @endforeach
+                </svg>
             </a>
             <div class="between">
                 <form method="post" action="{{ route('design.floors.destroy', $floor) }}" onsubmit="return confirm('Удалить этаж и расстановку на нём?')">
@@ -33,7 +49,7 @@
                     @method('delete')
                     <button type="submit" class="secondary small">Удалить этаж</button>
                 </form>
-                <a class="button dark" href="{{ route('design.floors.edit', $floor) }}">Расставить оборудование</a>
+                <a class="button dark" href="{{ route('design.floors.edit', $floor) }}">{{ $floor->hasScale() ? 'Расставить оборудование' : 'Обвести дом и расставить' }}</a>
             </div>
         </article>
     @endforeach
@@ -60,7 +76,9 @@
                     <button type="submit" class="secondary small">Удалить файл</button>
                 </form>
             </div>
-            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px">
+            <details @if ($project->floors->isEmpty()) open @endif>
+            <summary class="muted">Страницы файла — выбрать ещё этаж</summary>
+            <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px;margin-top:8px">
                 @for ($page = 1; $page <= $document->pages; $page++)
                     <form method="post" action="{{ route('design.documents.floor', $document) }}" style="display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:10px;padding:6px">
                         @csrf
@@ -74,23 +92,29 @@
                     </form>
                 @endfor
             </div>
+            </details>
         </section>
     @endforeach
 
     <section class="card">
-        <h3 class="section-title">Или план одного этажа картинкой</h3>
-        <form method="post" action="{{ route('design.floors.store', $project) }}" enctype="multipart/form-data" style="display:flex;flex-direction:column;gap:8px">
+        <h3 class="section-title">Этаж без плана</h3>
+        <p class="muted">Если чертежа нет — впишите размеры дома по наружным стенам: появится прямоугольник, в нём расставите оборудование.</p>
+        <form method="post" action="{{ route('design.floors.blank', $project) }}" class="row" style="align-items:end;flex-wrap:wrap;gap:8px">
             @csrf
-            <label>Название этажа
-                <input type="text" name="name" value="{{ old('name', $project->floors->isEmpty() ? '1 этаж' : ($project->floors->count() + 1).' этаж') }}" maxlength="100" required>
+            <label>Название
+                <input type="text" name="name" value="{{ old('name', ($project->floors->count() + 1).' этаж') }}" maxlength="100" required style="width:140px">
             </label>
-            @error('name') <p class="error">{{ $message }}</p> @enderror
-            <label>Картинка плана (PNG, JPG) или PDF из одной страницы
-                <input type="file" name="plan" accept=".pdf,.png,.jpg,.jpeg,.webp,application/pdf,image/*" required>
+            <label>Длина, мм
+                <input type="number" name="length_mm" min="1000" max="100000" inputmode="numeric" value="{{ old('length_mm') }}" placeholder="10250" required style="width:110px">
             </label>
-            @error('plan') <p class="error">{{ $message }}</p> @enderror
-            <button type="submit" class="secondary">Загрузить план</button>
+            <label>Ширина, мм
+                <input type="number" name="width_mm" min="1000" max="100000" inputmode="numeric" value="{{ old('width_mm') }}" placeholder="7740" required style="width:110px">
+            </label>
+            <button type="submit" class="secondary">Создать этаж</button>
         </form>
+        @error('length_mm') <p class="error">{{ $message }}</p> @enderror
+        @error('width_mm') <p class="error">{{ $message }}</p> @enderror
+        @error('name') <p class="error">{{ $message }}</p> @enderror
     </section>
 
     @php

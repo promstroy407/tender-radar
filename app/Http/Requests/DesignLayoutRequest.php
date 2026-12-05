@@ -32,8 +32,6 @@ class DesignLayoutRequest extends FormRequest
         $floor = $this->floor();
 
         return [
-            'scale_px' => ['nullable', 'integer', 'min:10', 'max:100000', 'required_with:scale_mm'],
-            'scale_mm' => ['nullable', 'integer', 'min:100', 'max:200000', 'required_with:scale_px'],
             'devices' => ['present', 'array', 'max:'.self::MAX_DEVICES],
             'devices.*.kind' => ['required', Rule::enum(DeviceKind::class)],
             'devices.*.x' => ['required', 'integer', 'min:0', 'max:'.$floor->image_width],
@@ -48,7 +46,6 @@ class DesignLayoutRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'scale_mm.min' => 'Длина отрезка масштаба — не меньше 100 мм.',
             'devices.max' => 'На этаже больше '.self::MAX_DEVICES.' устройств — так не бывает, проверьте план.',
         ];
     }
@@ -59,20 +56,6 @@ class DesignLayoutRequest extends FormRequest
         abort_unless($floor instanceof DesignFloor, 404);
 
         return $floor;
-    }
-
-    public function scalePx(): ?int
-    {
-        $value = $this->validated('scale_px');
-
-        return $value === null ? null : (int) $value;
-    }
-
-    public function scaleMm(): ?int
-    {
-        $value = $this->validated('scale_mm');
-
-        return $value === null ? null : (int) $value;
     }
 
     /**
