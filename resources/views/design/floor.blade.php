@@ -7,7 +7,7 @@
     <div class="top-row">
         <div>
             <h1>{{ $floor->name }}</h1>
-            <p class="sub">{{ $floor->project->name }}@if ($floor->hasScale()) · дом {{ number_format((int) $floor->length_mm, 0, ',', ' ') }} × {{ number_format((int) $floor->width_mm, 0, ',', ' ') }} мм @endif</p>
+            <p class="sub">{{ $floor->project->name }}@if ($floor->hasDrawingScale()) · чертёж 1:{{ $floor->drawing_scale }}@elseif ($floor->hasScale()) · дом {{ number_format((int) $floor->length_mm, 0, ',', ' ') }} × {{ number_format((int) $floor->width_mm, 0, ',', ' ') }} мм @endif</p>
         </div>
         <a class="button secondary small" href="{{ route('design.show', $floor->project) }}#raschet">К проекту и расчёту</a>
     </div>
@@ -53,7 +53,7 @@
 
     <div class="editor">
         <div class="palette" role="toolbar" aria-label="Что ставить">
-            <button type="button" class="secondary" id="frame-tool" data-frame="1"><span class="mark">▭</span>{{ $floor->hasScale() ? 'Рамка и размеры' : 'Обвести дом' }}</button>
+            <button type="button" class="secondary" id="frame-tool" data-frame="1"><span class="mark">▭</span>{{ $floor->hasDrawingScale() ? 'Обрезать лишнее' : ($floor->hasScale() ? 'Рамка и размеры' : 'Обвести дом') }}</button>
             @foreach ($kinds as $kind)
                 <button type="button" class="secondary" data-tool="{{ $kind->value }}" @disabled(! $floor->hasScale())><span class="mark">{{ $kind->mark() }}</span>{{ $kind->label() }}</button>
             @endforeach
@@ -61,6 +61,22 @@
                 <input type="number" id="group" min="1" max="99" placeholder="авто" inputmode="numeric">
             </label>
             <button type="button" class="secondary" id="delete" disabled>Удалить выбранное</button>
+            @if ($floor->hasDrawingScale())
+                <details style="font-size:12px">
+                    <summary class="muted">Чертёж не 1:100?</summary>
+                    <form method="post" action="{{ route('design.floors.scale', $floor) }}" style="display:flex;gap:4px;align-items:center;margin-top:4px">
+                        @csrf
+                        @method('put')
+                        <select name="drawing_scale" aria-label="Масштаб чертежа">
+                            @foreach ([25, 50, 75, 100, 200] as $scale)
+                                <option value="{{ $scale }}" @selected($floor->drawing_scale === $scale)>1:{{ $scale }}</option>
+                            @endforeach
+                        </select>
+                        <button type="submit" class="secondary small">ОК</button>
+                    </form>
+                    <span class="muted">Масштаб написан в штампе или под названием плана. У планов домов почти всегда 1:100.</span>
+                </details>
+            @endif
         </div>
 
         <div class="work">
@@ -83,15 +99,19 @@
                 <input type="hidden" name="y" id="frame-y">
                 <input type="hidden" name="w" id="frame-w">
                 <input type="hidden" name="h" id="frame-h">
-                <label>Длина дома (слева направо), мм
-                    <input type="number" name="length_mm" min="1000" max="100000" step="1" inputmode="numeric" placeholder="например, 10250" value="{{ $floor->length_mm }}" required>
-                </label>
-                <label>Ширина дома (сверху вниз), мм
-                    <input type="number" name="width_mm" min="1000" max="100000" step="1" inputmode="numeric" placeholder="например, 7740" value="{{ $floor->width_mm }}" required>
-                </label>
+                @if ($floor->hasDrawingScale())
+                    <span id="frame-size" style="font-size:13px"></span>
+                @else
+                    <label>Длина дома (слева направо), мм
+                        <input type="number" name="length_mm" min="1000" max="100000" step="1" inputmode="numeric" placeholder="например, 10250" value="{{ $floor->length_mm }}" required>
+                    </label>
+                    <label>Ширина дома (сверху вниз), мм
+                        <input type="number" name="width_mm" min="1000" max="100000" step="1" inputmode="numeric" placeholder="например, 7740" value="{{ $floor->width_mm }}" required>
+                    </label>
+                @endif
                 <button type="submit">Готово</button>
                 <button type="button" class="secondary" id="frame-cancel">Отмена</button>
-                <span class="muted" style="font-size:12px;flex-basis:100%">Размеры — по наружным стенам, обычно они подписаны на плане (крайние размерные цепочки). План обрежется по рамке с небольшим полем.</span>
+                <span class="muted" style="font-size:12px;flex-basis:100%">{{ $floor->hasDrawingScale() ? 'План обрежется по рамке с небольшим полем — соседние чертежи и штамп уйдут.' : 'Размеры — по наружным стенам, обычно они подписаны на плане (крайние размерные цепочки). План обрежется по рамке с небольшим полем.' }}</span>
             </form>
 
             <div class="canvas" id="canvas">
@@ -106,7 +126,7 @@
 @endsection
 
 @php
-    $savedFrame = $floor->hasScale()
+    $savedFrame = $floor->frame_w !== null && $floor->length_mm !== null
         ? ['x' => $floor->frame_x, 'y' => $floor->frame_y, 'w' => $floor->frame_w, 'h' => $floor->frame_h, 'l' => $floor->length_mm, 'b' => $floor->width_mm]
         : null;
 @endphp
@@ -117,10 +137,13 @@
     const kinds = @json(collect($kinds)->mapWithKeys(fn ($k) => [$k->value => ['mark' => $k->mark(), 'label' => $k->label()]]));
     const W = {{ $floor->image_width }}, H = {{ $floor->image_height }};
     const savedFrame = {{ \Illuminate\Support\Js::from($savedFrame) }};
+    // Миллиметров в пикселе по масштабу чертежа PDF; null — у плана нет масштаба, размеры вписываются.
+    const autoMmPerPx = {{ \Illuminate\Support\Js::from($floor->hasDrawingScale() ? $floor->mmPerPixel() : null) }};
+    const hasScale = {{ $floor->hasScale() ? 'true' : 'false' }};
     const state = {
         devices: @json($devices),
         tool: null, selected: null, dirty: false,
-        framing: savedFrame === null, frame: null,
+        framing: !hasScale, frame: null,
         view: { x: 0, y: 0, w: W, h: H },
     };
     const svg = document.getElementById('plan');
@@ -152,7 +175,10 @@
         if (text) { hint.textContent = text; return; }
         const t = state.tool;
         hint.textContent = state.framing
-            ? (state.frame ? 'Рамка есть. Впишите длину и ширину дома ниже и нажмите «Готово». Нарисовать заново — просто протяните мышкой ещё раз.'
+            ? (autoMmPerPx
+                ? (state.frame ? 'Рамка есть — нажмите «Готово», лишнее обрежется. Нарисовать заново — протяните мышкой ещё раз.'
+                    : 'Обведите рамкой нужный план (без соседних чертежей и штампа): зажмите мышку в углу и протяните до противоположного. Двигать план — стрелки ← ↑ ↓ → или правой кнопкой мыши.')
+                : state.frame ? 'Рамка есть. Впишите длину и ширину дома ниже и нажмите «Готово». Нарисовать заново — просто протяните мышкой ещё раз.'
                 : 'Шаг 1. Обведите рамкой ТОЛЬКО дом — по наружным стенам нужного плана (не весь лист): зажмите мышку в углу стены и протяните до противоположного угла. Двигать план — стрелки ← ↑ ↓ → вверху или правой кнопкой мыши.')
             : t ? 'Щёлкайте по плану, где стоит «' + kinds[t].label + '». Колесо — приблизить; двигать план — перетащить мышкой, стрелки ← ↑ ↓ → или два пальца на тачпаде.'
             : 'Выберите слева, что ставить. Значок можно перетащить; выбранный удаляется клавишей Delete. Устройств: ' + state.devices.length + (state.dirty ? ' · есть несохранённое' : '');
@@ -242,11 +268,11 @@
         render();
     };
     document.getElementById('frame-tool').addEventListener('click', () => {
-        if (savedFrame && !confirm('Обвести дом заново? План обрежется по новой рамке, устройства за ней удалятся.')) return;
+        if ((savedFrame || autoMmPerPx) && !confirm('План обрежется по рамке, устройства за ней удалятся. Продолжить?')) return;
         startFraming();
     });
     document.getElementById('frame-cancel').addEventListener('click', () => {
-        if (!savedFrame) { state.frame = null; frameForm.hidden = true; render(); return; }
+        if (!hasScale) { state.frame = null; frameForm.hidden = true; render(); return; }
         state.framing = false; state.frame = null; frameForm.hidden = true; render();
     });
 
@@ -332,7 +358,9 @@
             }
             ['x', 'y', 'w', 'h'].forEach((k) => { document.getElementById('frame-' + k).value = f[k]; });
             frameForm.hidden = false;
-            frameForm.querySelector('[name=length_mm]').focus();
+            const size = document.getElementById('frame-size');
+            if (size && autoMmPerPx) size.textContent = 'По рамке: ' + fmt(Math.round(f.w * autoMmPerPx)) + ' × ' + fmt(Math.round(f.h * autoMmPerPx)) + ' мм.';
+            frameForm.querySelector('[name=length_mm]')?.focus();
             render();
             return;
         }

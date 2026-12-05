@@ -20,6 +20,9 @@ use Illuminate\Support\Str;
  */
 class DesignProjectService
 {
+    /** Масштаб чертежей PDF по умолчанию: планы домов — 1:100. */
+    public const int DEFAULT_DRAWING_SCALE = 100;
+
     public function __construct(
         private readonly FilesystemFactory $storage,
         private readonly ConnectionInterface $db,
@@ -53,13 +56,23 @@ class DesignProjectService
     }
 
     /**
-     * Рамка вокруг дома и его размеры: план обрезается по рамке с полем (на листе часто
-     * несколько планов), устройства сдвигаются вместе с ним, оказавшиеся за краем — убираются.
+     * Рамка вокруг дома: план обрезается по рамке с полем (на листе часто несколько планов),
+     * устройства сдвигаются вместе с ним, оказавшиеся за краем — убираются. Размеры дома
+     * у чертежа PDF считаются по масштабу; у картинки без масштаба — вписанные.
      *
      * @return int сколько устройств убрано за краем
      */
-    public function frameFloor(DesignFloor $floor, int $x, int $y, int $w, int $h, int $lengthMm, int $widthMm): int
+    public function frameFloor(DesignFloor $floor, int $x, int $y, int $w, int $h, ?int $lengthMm, ?int $widthMm): int
     {
+        $mmPerPx = $floor->hasDrawingScale() ? $floor->mmPerPixel() : null;
+        if ($mmPerPx !== null) {
+            $lengthMm = (int) round($w * $mmPerPx);
+            $widthMm = (int) round($h * $mmPerPx);
+        }
+        if ($lengthMm === null || $widthMm === null) {
+            throw new PlanImageException('Впишите длину и ширину дома.');
+        }
+
         $disk = $this->storage->disk('local');
         $crop = $this->cropper->crop($disk->path($floor->image_path), $x, $y, $w, $h);
         $oldPath = $floor->image_path;
@@ -128,8 +141,16 @@ class DesignProjectService
     public function floorFromDocument(DesignDocument $document, int $page, string $name): DesignFloor
     {
         $image = $this->converter->prepare($this->storage->disk('local')->path($document->path), 'pdf', $page);
+        $floor = $this->storeFloor($document->project, $name, $image, null);
+        // Чертёж из CAD — лист в натуральную величину, планы — 1:100 (решение 05.12.2026).
+        $floor->update(['drawing_scale' => self::DEFAULT_DRAWING_SCALE, 'image_dpi' => $this->converter->pdfDpi()]);
 
-        return $this->storeFloor($document->project, $name, $image, null);
+        return $floor;
+    }
+
+    public function setDrawingScale(DesignFloor $floor, int $scale): void
+    {
+        $floor->update(['drawing_scale' => $scale]);
     }
 
     public function thumbnailPath(DesignDocument $document, int $page): string

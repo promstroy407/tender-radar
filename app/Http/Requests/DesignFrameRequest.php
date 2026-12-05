@@ -7,7 +7,10 @@ namespace App\Http\Requests;
 use App\Models\DesignFloor;
 use Illuminate\Foundation\Http\FormRequest;
 
-/** Рамка вокруг дома на плане (пиксели картинки) и размеры дома, мм. */
+/**
+ * Рамка вокруг дома на плане (пиксели картинки) и размеры дома, мм.
+ * У чертежа PDF размеры не вписываются — их даёт масштаб чертежа.
+ */
 class DesignFrameRequest extends FormRequest
 {
     use ValidatesHouseSize;
@@ -31,7 +34,7 @@ class DesignFrameRequest extends FormRequest
             'y' => ['required', 'integer', 'min:0', 'max:'.$floor->image_height],
             'w' => ['required', 'integer', 'min:20', 'max:'.$maxW],
             'h' => ['required', 'integer', 'min:20', 'max:'.$maxH],
-        ] + $this->houseSizeRules();
+        ] + ($floor->hasDrawingScale() ? [] : $this->houseSizeRules());
     }
 
     /**
@@ -53,6 +56,17 @@ class DesignFrameRequest extends FormRequest
         abort_unless($floor instanceof DesignFloor, 404);
 
         return $floor;
+    }
+
+    /** Длина дома, если её надо было вписать (план без масштаба). */
+    public function optionalLengthMm(): ?int
+    {
+        return $this->floor()->hasDrawingScale() ? null : $this->lengthMm();
+    }
+
+    public function optionalWidthMm(): ?int
+    {
+        return $this->floor()->hasDrawingScale() ? null : $this->widthMm();
     }
 
     /** @return array{x: int, y: int, w: int, h: int} */

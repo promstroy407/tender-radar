@@ -12,6 +12,7 @@ use App\Enums\SupplyPhases;
 use App\Http\Requests\DesignBlankFloorRequest;
 use App\Http\Requests\DesignDocumentFloorRequest;
 use App\Http\Requests\DesignDocumentRequest;
+use App\Http\Requests\DesignDrawingScaleRequest;
 use App\Http\Requests\DesignFrameRequest;
 use App\Http\Requests\DesignLayoutRequest;
 use App\Http\Requests\DesignProjectRequest;
@@ -99,17 +100,25 @@ class DesignProjectController extends Controller
         return redirect()->route('design.floors.edit', $floor)->with('status', 'Этаж «'.$floor->name.'» создан без плана — расставляйте оборудование внутри прямоугольника дома.');
     }
 
-    /** Рамка вокруг дома и его размеры: план обрезается по рамке, метры считаются от размеров. */
+    /** Масштаб чертежа, если лист не 1:100 (редкость: по умолчанию его не трогают). */
+    public function drawingScale(DesignDrawingScaleRequest $request, DesignFloor $floor): RedirectResponse
+    {
+        $this->projects->setDrawingScale($floor, $request->drawingScale());
+
+        return redirect()->route('design.floors.edit', $floor)->with('status', 'Масштаб чертежа: 1:'.$request->drawingScale().'.');
+    }
+
+    /** Рамка вокруг дома: план обрезается по рамке; у плана без масштаба — ещё и размеры дома. */
     public function frameFloor(DesignFrameRequest $request, DesignFloor $floor): RedirectResponse
     {
         $frame = $request->frame();
         try {
-            $removed = $this->projects->frameFloor($floor, $frame['x'], $frame['y'], $frame['w'], $frame['h'], $request->lengthMm(), $request->widthMm());
+            $removed = $this->projects->frameFloor($floor, $frame['x'], $frame['y'], $frame['w'], $frame['h'], $request->optionalLengthMm(), $request->optionalWidthMm());
         } catch (PlanImageException $e) {
             return back()->withErrors(['frame' => $e->getMessage()]);
         }
 
-        $status = 'Размеры дома заданы, план обрезан по рамке. Теперь расставляйте оборудование.';
+        $status = 'План обрезан по рамке. Расставляйте оборудование.';
         if ($removed > 0) {
             $status .= ' Убрано устройств за рамкой: '.$removed.'.';
         }
@@ -145,7 +154,7 @@ class DesignProjectController extends Controller
             return back()->withErrors(['page' => $e->getMessage()]);
         }
 
-        return redirect()->route('design.floors.edit', $floor)->with('status', 'Этаж «'.$floor->name.'» создан со страницы '.$request->page().'. Обведите рамкой нужный план дома.');
+        return redirect()->route('design.floors.edit', $floor)->with('status', 'Этаж «'.$floor->name.'» создан со страницы '.$request->page().'. Если на листе несколько планов — «Обрезать лишнее»; дальше расставляйте оборудование.');
     }
 
     public function destroyDocument(DesignDocument $document): RedirectResponse

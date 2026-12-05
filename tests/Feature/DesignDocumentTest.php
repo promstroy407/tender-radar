@@ -65,6 +65,7 @@ class DesignDocumentTest extends TestCase
             $mock->shouldReceive('prepare')->once()
                 ->withArgs(fn (string $path, string $ext, int $page): bool => str_ends_with($path, '.pdf') && $ext === 'pdf' && $page === 12)
                 ->andReturn(['path' => $this->png(1200, 800), 'extension' => 'png', 'width' => 1200, 'height' => 800]);
+            $mock->shouldReceive('pdfDpi')->andReturn(200);
         });
 
         $response = $this->actingAs($admin)->post('/design-documents/'.$document->id.'/floors', ['page' => '12', 'name' => '1 этаж']);
@@ -75,6 +76,9 @@ class DesignDocumentTest extends TestCase
         $this->assertSame('1 этаж', $floor->name);
         $this->assertSame(1200, $floor->image_width);
         Storage::disk('local')->assertExists($floor->image_path);
+        // Размеры вписывать не нужно: чертёж 1:100, 200 dpi — 12,7 мм в пикселе.
+        $this->assertTrue($floor->hasScale());
+        $this->assertSame(12.7, $floor->mmPerPixel());
     }
 
     public function test_page_must_exist_in_file(): void

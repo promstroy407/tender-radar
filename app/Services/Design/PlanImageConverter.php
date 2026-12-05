@@ -18,6 +18,11 @@ class PlanImageConverter
      */
     private const PDF_DPI = 200;
 
+    public function pdfDpi(): int
+    {
+        return self::PDF_DPI;
+    }
+
     /** Миниатюры страниц для выбора: А3 — около 650 px. */
     private const THUMB_DPI = 40;
 
