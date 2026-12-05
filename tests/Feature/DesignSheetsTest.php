@@ -36,8 +36,8 @@ class DesignSheetsTest extends TestCase
         $this->assertStringContainsString('attachment;', (string) $response->headers->get('Content-Disposition'));
         $pdf = (string) $response->getContent();
         $this->assertStringStartsWith('%PDF', $pdf);
-        // Общие данные, расчёт, схема, один план, спецификация.
-        $this->assertMatchesRegularExpression('#/Type /Pages.*?/Count 5#s', $pdf);
+        // Общие данные, расчёт, схема, план освещения, план розеток, спецификация.
+        $this->assertMatchesRegularExpression('#/Type /Pages.*?/Count 6#s', $pdf);
     }
 
     public function test_sheets_need_panel_and_admin(): void

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Design\Sheets;
 
 use App\Enums\DeviceKind;
+use App\Models\DesignDevice;
 use App\Models\DesignFloor;
 use App\Models\DesignProject;
 use App\Services\Design\Calculation\DesignCalculator;
@@ -47,6 +48,7 @@ class ProjectSheets
         private readonly DesignCalculator $calculator,
         private readonly PlanImageRenderer $plans,
         private readonly GroupColors $colors,
+        private readonly GostSymbols $symbols,
         private readonly Config $config,
     ) {}
 
@@ -61,10 +63,19 @@ class ProjectSheets
             throw new PlanImageException('Листы не собрать: '.implode(' ', $calc->problems));
         }
 
-        $floors = $project->floors->filter(fn (DesignFloor $floor): bool => $floor->devices->isNotEmpty())->values();
+        // Сначала планы освещения всех этажей, потом розеточной и силовой сети — как в ручном проекте.
+        $planSheets = [];
+        foreach (PlanSheetKind::cases() as $kind) {
+            foreach ($project->floors as $floor) {
+                $own = $floor->devices->filter(fn (DesignDevice $device): bool => $kind->shows($device->kind) && ! in_array($device->kind, [DeviceKind::Panel, DeviceKind::Riser], true));
+                if ($own->isNotEmpty()) {
+                    $planSheets[] = [$floor, $kind];
+                }
+            }
+        }
         $titles = ['Общие данные', 'Расчёт электрических нагрузок', 'Однолинейная схема щита ЩР-1'];
-        foreach ($floors as $floor) {
-            $titles[] = 'План электрооборудования и сетей: '.$floor->name;
+        foreach ($planSheets as [$floor, $kind]) {
+            $titles[] = $kind->title($floor->name);
         }
         $titles[] = 'Спецификация оборудования, изделий и материалов';
 
@@ -84,10 +95,10 @@ class ProjectSheets
             $tempFiles[] = $svg = $this->schemeSvg($calc);
             $pdf->Image($svg, 25, 12, 385, 0, 'svg');
 
-            foreach ($floors as $floor) {
-                $this->page($pdf, $project, $code, ++$sheet, $total, 'План: '.$floor->name);
-                $tempFiles[] = $image = $this->plans->render($floor, $calc);
-                $this->plan($pdf, $floor, $calc, $image);
+            foreach ($planSheets as [$floor, $kind]) {
+                $this->page($pdf, $project, $code, ++$sheet, $total, $kind->title($floor->name));
+                $tempFiles[] = $image = $this->plans->render($floor, $calc, $kind);
+                $tempFiles = [...$tempFiles, ...$this->plan($pdf, $floor, $calc, $image, $kind)];
             }
 
             $this->page($pdf, $project, $code, ++$sheet, $total, 'Спецификация');
@@ -322,32 +333,41 @@ class ProjectSheets
         return $path;
     }
 
-    private function plan(Mpdf $pdf, DesignFloor $floor, ProjectCalculation $calc, string $image): void
+    /**
+     * @return list<string> временные файлы значков
+     */
+    private function plan(Mpdf $pdf, DesignFloor $floor, ProjectCalculation $calc, string $image, PlanSheetKind $sheet): array
     {
         $size = getimagesize($image);
         $iw = $size === false ? 1 : max(1, $size[0]);
         $ih = $size === false ? 1 : max(1, $size[1]);
-        // Поле под план: слева 290 × 220 мм, справа — условные обозначения.
+        // Поле под план: слева 285 × 222 мм, справа — условные обозначения.
         $scale = min(285 / $iw, 222 / $ih);
         $pdf->Image($image, 25, 10, $iw * $scale, $ih * $scale, 'png');
 
         $kinds = [];
         foreach ($floor->devices as $device) {
-            $kinds[$device->kind->value] = $device->kind;
+            if ($sheet->shows($device->kind)) {
+                $kinds[$device->kind->value] = $device->kind;
+            }
         }
+        $icons = [];
         $legend = '';
         foreach ($kinds as $kind) {
-            /** @var DeviceKind $kind */
-            $legend .= '<tr><td class="c" style="width:14mm">'.e($kind->mark()).'</td><td>'.e($kind->label()).'</td></tr>';
+            $icons[] = $icon = $this->symbols->icon($kind);
+            $legend .= '<tr><td class="c" style="width:22mm"><img src="'.e($icon).'" style="width:18mm;height:9mm"></td><td>'.e($kind->label()).'</td></tr>';
         }
         $groups = '';
         foreach ($calc->groups as $group) {
-            if (isset($group->routes[$floor->id])) {
-                $groups .= '<tr><td class="c" style="width:14mm;color:'.$this->colors->for($group->number).'">гр.'.$group->number.'</td><td>'.e($group->title).' — '.e($group->cable).'</td></tr>';
+            if (isset($group->routes[$floor->id]) && $sheet->showsGroup($group)) {
+                $groups .= '<tr><td class="c" style="width:22mm;color:'.$this->colors->for($group->number).'">гр.'.$group->number.'</td><td>'.e($group->breaker).', '.e($group->cable).'</td></tr>';
             }
         }
-        $this->html($pdf, 315, 12, 95, 220, '<h3>'.e($floor->name).'</h3><p class="m">Условные обозначения</p><table>'.$legend.'</table>'
-            .'<p class="m">Группы (цвет линии на плане)</p><table>'.$groups.'</table>');
+        $this->html($pdf, 315, 12, 95, 220, '<h3>'.e($sheet->title($floor->name)).'</h3><p class="m">Условные обозначения (ГОСТ 21.210-2014)</p><table>'.$legend.'</table>'
+            .'<p class="m">Группы — цвет линии на плане</p><table>'.$groups.'</table>'
+            .'<p class="m">Трассы показаны условно, по кратчайшему пути под прямыми углами; уточняются при монтаже.</p>');
+
+        return $icons;
     }
 
     private function specification(Mpdf $pdf, ProjectCalculation $calc): void
