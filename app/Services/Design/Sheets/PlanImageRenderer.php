@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Services\Design\Sheets;
 
-use App\Enums\DeviceKind;
 use App\Models\DesignFloor;
 use App\Services\Design\Calculation\GroupColors;
 use App\Services\Design\Calculation\ProjectCalculation;
@@ -20,10 +19,14 @@ class PlanImageRenderer
     public function __construct(
         private readonly FilesystemFactory $storage,
         private readonly GroupColors $colors,
+        private readonly GostSymbols $symbols,
     ) {}
 
-    /** Путь к временному PNG; удалить после использования. */
-    public function render(DesignFloor $floor, ProjectCalculation $calculation): string
+    /**
+     * Путь к временному PNG; удалить после использования. Подложка бледнее, чтобы трассы
+     * и обозначения читались; на листе — только устройства и группы своего вида (свет или розетки).
+     */
+    public function render(DesignFloor $floor, ProjectCalculation $calculation, PlanSheetKind $sheet): string
     {
         $data = @file_get_contents($this->storage->disk('local')->path($floor->image_path));
         $image = $data === false ? false : @imagecreatefromstring($data);
@@ -32,16 +35,19 @@ class PlanImageRenderer
         }
         $canvas = imagecreatetruecolor(imagesx($image), imagesy($image));
         imagecopy($canvas, $image, 0, 0, 0, 0, imagesx($image), imagesy($image));
+        // Подложка архитектора — серым на 55 %.
+        imagefilledrectangle($canvas, 0, 0, imagesx($canvas), imagesy($canvas), (int) imagecolorallocatealpha($canvas, 255, 255, 255, 57));
 
-        // Размер значков — от размера листа: на А3 кружок ~4 мм при любой картинке.
-        $unit = max(imagesx($canvas), imagesy($canvas)) / 400;
+        // Размер значков — от размера дома на листе: ~3,5 мм на А3.
+        $area = $this->area($floor);
+        $unit = max($area === null ? max(imagesx($canvas), imagesy($canvas)) : max($area[2], $area[3]), 300) / 300;
         $font = resource_path('fonts/osifont.ttf');
-        imagesetthickness($canvas, max(2, (int) round($unit * 0.9)));
         imageantialias($canvas, false);
 
+        imagesetthickness($canvas, max(2, (int) round($unit * 0.8)));
         foreach ($calculation->groups as $group) {
             $points = $group->routes[$floor->id] ?? null;
-            if ($points === null) {
+            if ($points === null || ! $sheet->showsGroup($group)) {
                 continue;
             }
             $color = $this->color($canvas, $this->colors->for($group->number));
@@ -57,25 +63,15 @@ class PlanImageRenderer
             imagettftext($canvas, $unit * 3.2, 0, (int) ($label[0] + $unit * 3), (int) ($label[1] - $unit * 3), $color, $font, 'гр.'.$group->number);
         }
 
-        $white = $this->color($canvas, '#ffffff');
-        $ink = $this->color($canvas, '#111111');
-        $radius = (int) round($unit * 2.6);
+        $paper = $this->color($canvas, '#ffffff');
+        $ink = $this->color($canvas, '#000000');
+        imagesetthickness($canvas, max(1, (int) round($unit * 0.45)));
         foreach ($floor->devices as $device) {
-            if ($device->kind === DeviceKind::Riser) {
-                imagefilledrectangle($canvas, $device->x - $radius, $device->y - $radius, $device->x + $radius, $device->y + $radius, $white);
-                imagerectangle($canvas, $device->x - $radius, $device->y - $radius, $device->x + $radius, $device->y + $radius, $ink);
-            } else {
-                imagefilledellipse($canvas, $device->x, $device->y, 2 * $radius, 2 * $radius, $white);
-                imageellipse($canvas, $device->x, $device->y, 2 * $radius, 2 * $radius, $ink);
+            if ($sheet->shows($device->kind)) {
+                $this->symbols->draw($canvas, $device->kind, $device->x, $device->y, (int) round($unit * 2.2), $ink, $paper);
             }
-            $mark = $device->kind->mark();
-            $size = $unit * (mb_strlen($mark) > 2 ? 1.7 : 2.2);
-            $box = imagettfbbox($size, 0, $font, $mark);
-            $w = $box === false ? 0 : $box[2] - $box[0];
-            imagettftext($canvas, $size, 0, (int) ($device->x - $w / 2), (int) ($device->y + $size / 2), $ink, $font, $mark);
         }
 
-        $area = $this->area($floor);
         if ($area !== null) {
             $cropped = imagecrop($canvas, [
                 'x' => max(0, $area[0]),
