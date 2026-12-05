@@ -75,13 +75,13 @@ class PlanImageRenderer
             imagettftext($canvas, $size, 0, (int) ($device->x - $w / 2), (int) ($device->y + $size / 2), $ink, $font, $mark);
         }
 
-        if ($floor->frame_w !== null && $floor->frame_h !== null) {
-            $margin = (int) round(max($floor->frame_w, $floor->frame_h) * 0.06);
+        $area = $this->area($floor);
+        if ($area !== null) {
             $cropped = imagecrop($canvas, [
-                'x' => max(0, (int) $floor->frame_x - $margin),
-                'y' => max(0, (int) $floor->frame_y - $margin),
-                'width' => min(imagesx($canvas), $floor->frame_w + 2 * $margin),
-                'height' => min(imagesy($canvas), $floor->frame_h + 2 * $margin),
+                'x' => max(0, $area[0]),
+                'y' => max(0, $area[1]),
+                'width' => min(imagesx($canvas) - max(0, $area[0]), $area[2]),
+                'height' => min(imagesy($canvas) - max(0, $area[1]), $area[3]),
             ]);
             if ($cropped !== false) {
                 $canvas = $cropped;
@@ -92,6 +92,33 @@ class PlanImageRenderer
         imagepng($canvas, $path, 6);
 
         return $path;
+    }
+
+    /**
+     * Что показать на листе: рамку дома, а без неё — место, где расставлено оборудование
+     * (на листе архитектора кроме плана есть штамп, экспликация и разрезы).
+     *
+     * @return array{0: int, 1: int, 2: int, 3: int}|null x, y, ширина, высота
+     */
+    private function area(DesignFloor $floor): ?array
+    {
+        if ($floor->frame_w !== null && $floor->frame_h !== null) {
+            $margin = (int) round(max($floor->frame_w, $floor->frame_h) * 0.06);
+
+            return [(int) $floor->frame_x - $margin, (int) $floor->frame_y - $margin, $floor->frame_w + 2 * $margin, $floor->frame_h + 2 * $margin];
+        }
+        if ($floor->devices->isEmpty()) {
+            return null;
+        }
+        $xs = $floor->devices->pluck('x');
+        $ys = $floor->devices->pluck('y');
+        $minX = (int) $xs->min();
+        $minY = (int) $ys->min();
+        $w = (int) $xs->max() - $minX;
+        $h = (int) $ys->max() - $minY;
+        $margin = (int) round(max($w, $h, 200) * 0.25);
+
+        return [$minX - $margin, $minY - $margin, $w + 2 * $margin, $h + 2 * $margin];
     }
 
     private function color(\GdImage $image, string $hex): int

@@ -16,6 +16,7 @@ use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Support\Carbon;
 use Mpdf\Config\ConfigVariables;
 use Mpdf\Config\FontVariables;
+use Mpdf\HTMLParserMode;
 use Mpdf\Mpdf;
 
 /**
@@ -30,6 +31,17 @@ class ProjectSheets
     private const float H = 297.0;
 
     private const string FONT = 'osifont';
+
+    private const string CSS = '
+        body, td, th, p, h3 { font-family: osifont; }
+        h3 { font-size: 13pt; font-weight: normal; margin: 0 0 2mm 0; }
+        table { border-collapse: collapse; width: 100%; font-size: 9pt; }
+        td, th { border: 0.25mm solid #000; padding: 0.8mm 1.2mm; vertical-align: top; }
+        th { font-weight: normal; text-align: center; }
+        td.c { text-align: center; }
+        p { font-size: 9pt; margin: 0 0 1.5mm 0; }
+        .m { font-size: 8pt; color: #333; }
+    ';
 
     public function __construct(
         private readonly DesignCalculator $calculator,
@@ -117,6 +129,8 @@ class ProjectSheets
         ]);
         $pdf->SetTitle('Проект ЭОМ');
         $pdf->SetAutoPageBreak(false);
+        // Стили таблиц — один раз на документ: внутри WriteFixedPosHTML тег <style> печатается текстом.
+        $pdf->WriteHTML(self::CSS, HTMLParserMode::HEADER_CSS);
 
         return $pdf;
     }
@@ -282,11 +296,15 @@ class ProjectSheets
                 $svg .= '<circle cx="'.$x.'" cy="78" r="3" fill="#fff" stroke="#000" stroke-width="0.4"/>';
             }
             $svg .= '<text x="'.($x + 3.5).'" y="66" font-size="2.4">QF'.$group->number.'</text>';
-            $values = ['гр.'.$group->number, $group->breaker, $group->cable, $this->num($group->lengthM, 1), $this->num($group->powerKw, 2),
+            // Длинные надписи — в две строки: «АВДТ C16» / «1P+N 30 мА», «ВВГнг(А)-LS» / «3×2,5».
+            $values = ['гр.'.$group->number, $this->twoLines($group->breaker), $this->twoLines($group->cable), $this->num($group->lengthM, 1), $this->num($group->powerKw, 2),
                 $this->num($group->currentA, 1), $this->num($group->totalDropPercent, 2), (string) $group->phase];
             foreach ($values as $k => $value) {
-                $size = mb_strlen($value) > 12 ? 1.7 : 2.4;
-                $svg .= '<text x="'.$x.'" y="'.($tableTop + 4 + $k * 7).'" font-size="'.$size.'" text-anchor="middle">'.$this->x($value).'</text>';
+                $lines = explode("\n", $value);
+                foreach ($lines as $j => $line) {
+                    $y = $tableTop + (count($lines) > 1 ? 3 + 3 * $j : 4.5) + $k * 7;
+                    $svg .= '<text x="'.($x - $col / 2 + 1).'" y="'.$y.'" font-size="2.3">'.$this->x($line).'</text>';
+                }
             }
             // Назначение — повёрнутым текстом в последней строке.
             $svg .= '<text transform="translate('.($x + 1).','.($bottom - 1).') rotate(-90)" font-size="2.2">'.$this->x(mb_substr($group->title, 0, 40)).'</text>';
@@ -296,6 +314,7 @@ class ProjectSheets
         $svg .= '<line x1="8" y1="'.$tableTop.'" x2="8" y2="'.$bottom.'" stroke="#000" stroke-width="0.2"/>';
         $svg .= '<text x="10" y="'.($bottom + 6).'" font-size="2.6">Прямоугольник — автоматический выключатель, с кружком — дифавтомат 30 мА. Щит ЩР-1 на '.$calc->panelSize.' модулей, ГЗШ и шины N, PE — в щите.</text>';
         $svg .= '</svg>';
+        $svg = $this->gost($svg);
 
         $path = sys_get_temp_dir().'/sheet-scheme-'.bin2hex(random_bytes(6)).'.svg';
         file_put_contents($path, $svg);
@@ -344,21 +363,12 @@ class ProjectSheets
 
     private function html(Mpdf $pdf, float $x, float $y, float $w, float $h, string $body): void
     {
-        $css = '<style>
-            body, td, th, p, h3 { font-family: osifont; }
-            h3 { font-size: 13pt; font-weight: normal; margin: 0 0 2mm 0; }
-            table { border-collapse: collapse; width: 100%; font-size: 9pt; }
-            td, th { border: 0.25mm solid #000; padding: 0.8mm 1.2mm; vertical-align: top; }
-            th { font-weight: normal; text-align: center; }
-            td.c { text-align: center; }
-            p { font-size: 9pt; margin: 0 0 1.5mm 0; }
-            .m { font-size: 8pt; color: #333; }
-        </style>';
-        $pdf->WriteFixedPosHTML($css.$body, $x, $y, $w, $h, 'auto');
+        $pdf->WriteFixedPosHTML($this->gost($body), $x, $y, $w, $h, 'auto');
     }
 
     private function text(Mpdf $pdf, float $x, float $y, string $text, float $size, string $align = 'L'): void
     {
+        $text = $this->gost($text);
         $pdf->SetFont(self::FONT, '', $size);
         $width = $pdf->GetStringWidth($text);
         $left = match ($align) {
@@ -378,6 +388,32 @@ class ProjectSheets
             $pdf->SetFont(self::FONT, '', $size);
         }
         $this->text($pdf, $x, $y, $text, $size, 'C');
+    }
+
+    /** Делит надпись на две строки по пробелу ближе к середине. */
+    private function twoLines(string $text): string
+    {
+        if (mb_strlen($text) <= 10) {
+            return $text;
+        }
+        $middle = intdiv(mb_strlen($text), 2);
+        $best = null;
+        foreach (array_keys(mb_str_split($text)) as $i) {
+            if (mb_substr($text, $i, 1) === ' ' && ($best === null || abs($i - $middle) < abs($best - $middle))) {
+                $best = $i;
+            }
+        }
+        if ($best === null) {
+            return $text;
+        }
+
+        return mb_substr($text, 0, $best)."\n".mb_substr($text, $best + 1);
+    }
+
+    /** В шрифте ГОСТ нет «ё» — на чертежах пишут «е». */
+    private function gost(string $text): string
+    {
+        return str_replace(['ё', 'Ё'], ['е', 'Е'], $text);
     }
 
     private function devices(GroupResult $group): string
