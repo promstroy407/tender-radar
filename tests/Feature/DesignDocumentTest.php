@@ -137,6 +137,10 @@ class DesignDocumentTest extends TestCase
         $this->actingAs($user)->delete('/design-documents/'.$document->id)->assertForbidden();
     }
 
+    /**
+     * @param  positive-int  $width
+     * @param  positive-int  $height
+     */
     private function png(int $width, int $height): string
     {
         $path = tempnam(sys_get_temp_dir(), 'plan').'.png';
