@@ -33,6 +33,8 @@
         .canvas { flex:1; min-height:0; border:1px solid var(--line); border-radius:12px; background:#fff; overflow:hidden; touch-action:none; position:relative; }
         .canvas svg { display:block; width:100%; height:100%; cursor:crosshair; user-select:none; }
         .canvas svg.panning { cursor:grabbing; }
+        /* Режим «карандаш» — курсор-карандаш, остриё внизу слева (просьба владельца 06.12). */
+        .canvas svg.pencil, .canvas svg.pencil * { cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 21l1.5-5.5L16 4l4 4L8.5 19.5z' fill='%23f5c542' stroke='%23000' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M16 4l2-2 4 4-2 2z' fill='%23e57373' stroke='%23000' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M3 21l1.5-5.5 4 4z' fill='%23555'/%3E%3C/svg%3E") 3 21, crosshair !important; }
         .frame-form { display:flex; flex:none; gap:8px; align-items:end; flex-wrap:wrap; background:var(--hotbg, #fff4e5); border-radius:10px; padding:8px 10px; }
         .frame-form[hidden] { display:none; }
         .frame-form label { font-size:13px; }
@@ -237,6 +239,7 @@
                 frameLayer.append(t);
             }
         }
+        svg.classList.toggle('pencil', state.tool === 'pencil' || !!(state.routeEdit && state.routeEdit.pencil));
         routeLayer.replaceChildren();
         const polyline = (pts) => pts.map((p) => p[0] + ',' + p[1]).join(' ');
         if (!state.dirty && !state.framing) {
@@ -499,7 +502,7 @@
             state.stroke = null;
             const result = cleanStroke(stroke, state.routeEdit ? state.routeEdit.group : null);
             if (!result) { setHint('Линия не похожа на трассу группы — проведите её через значки группы, начиная от щита.'); render(); return; }
-            state.routeEdit = { group: result.group, points: result.points, drawing: false, pencil: false };
+            state.routeEdit = { group: result.group, points: result.points, drawing: false, pencil: false, fromPencil: true };
             setTool(null);
             render();
             setHint('Гр.' + result.group + ': линия выровнена. Поправьте точки, если нужно, и нажмите «Сохранить трассу».');
@@ -715,7 +718,11 @@
             setHint(data.errors ? Object.values(data.errors)[0][0] : 'Не сохранилось, попробуйте ещё раз.');
             return;
         }
-        try { sessionStorage.setItem('floor-view-{{ $floor->id }}', JSON.stringify(state.view)); } catch (err) {}
+        try {
+            sessionStorage.setItem('floor-view-{{ $floor->id }}', JSON.stringify(state.view));
+            // Рисовали карандашом — после перезагрузки карандаш остаётся включённым для следующей группы.
+            if (state.routeEdit.fromPencil && method === 'PUT') sessionStorage.setItem('floor-pencil-{{ $floor->id }}', '1');
+        } catch (err) {}
         window.location.reload();
     };
     document.getElementById('route-save').addEventListener('click', () => {
@@ -792,6 +799,8 @@
     window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
     // Если рамка уже есть — сразу приближаем к дому; после сохранения — то же приближение, что было.
+    let pencilAgain = false;
+    try { pencilAgain = sessionStorage.getItem('floor-pencil-{{ $floor->id }}') === '1'; sessionStorage.removeItem('floor-pencil-{{ $floor->id }}'); } catch (e) {}
     let restored = null;
     try { restored = JSON.parse(sessionStorage.getItem('floor-view-{{ $floor->id }}') || 'null'); sessionStorage.removeItem('floor-view-{{ $floor->id }}'); } catch (e) {}
     if (restored && restored.w > 0) {
@@ -801,6 +810,11 @@
         state.view = { x: savedFrame.x - m, y: savedFrame.y - m, w: savedFrame.w + 2 * m, h: savedFrame.h + 2 * m };
     }
     applyView();
+    if (pencilAgain) {
+        setTool('pencil');
+        render();
+        setHint('Трасса сохранена. Карандаш включён — рисуйте трассу следующей группы. Выключить — Esc или кнопка «Трасса карандашом».');
+    }
 })();
 </script>
 @endpush
