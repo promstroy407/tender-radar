@@ -646,7 +646,13 @@
                 group = nextGroup();
             } else {
                 group = groupOf(anchor);
-                if (!group) { group = nextGroup(); anchor.group = group; anchor.byLine = true; }
+                if (!group) {
+                    group = nextGroup(); anchor.group = group; anchor.byLine = true;
+                } else if (!anchor.group) {
+                    // Группу дала программа — закрепляем её за всеми её устройствами этажа,
+                    // иначе после сохранения программа разнесла бы их по другим номерам.
+                    state.devices.forEach((d) => { if (!d.group && autoGroup(d) === group) d.group = group; });
+                }
                 if (anchor.kind === 'switch_2') {
                     const used = state.lines.filter((l) => l.group === group && l.key && l.points[0][0] === anchor.x && l.points[0][1] === anchor.y).length;
                     key = Math.min(2, used + 1);
