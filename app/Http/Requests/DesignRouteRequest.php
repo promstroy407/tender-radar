@@ -54,6 +54,6 @@ class DesignRouteRequest extends FormRequest
         /** @var list<array{0: int|string, 1: int|string}> $rows */
         $rows = $this->validated('points');
 
-        return array_values(array_map(fn (array $p): array => [(int) $p[0], (int) $p[1]], $rows));
+        return array_map(fn (array $p): array => [(int) $p[0], (int) $p[1]], $rows);
     }
 }

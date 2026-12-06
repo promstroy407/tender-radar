@@ -538,7 +538,7 @@ class DesignCalculator
 
             $manual = $floor->routes->first(fn (DesignRoute $route): bool => $route->group_no === $number);
             if ($manual !== null && count($manual->points) >= 2) {
-                $points = array_values(array_map(fn (array $p): array => [(int) $p[0], (int) $p[1]], $manual->points));
+                $points = array_map(fn (array $p): array => [(int) $p[0], (int) $p[1]], $manual->points);
                 $routes[$floor->id] = $points;
                 $manualFloors[] = $floor->id;
                 $total += $this->polylineLength($points) * $mm / 1000 * self::MANUAL_ROUTE_MARGIN;
