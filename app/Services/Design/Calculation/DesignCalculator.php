@@ -495,11 +495,11 @@ class DesignCalculator
      * Длина кабеля группы, м: по каждому этажу — от щита (или стояка) через все точки
      * по ближайшей, под прямыми углами, с запасом; плюс опуски, хвост в щите и стояки.
      *
-     * @param  list<array{0: DesignFloor, 1: DesignDevice}>  $items
-     * @param  list<DesignFloor>  $floors
      * Если трассу группы на этаже провели вручную — длина по ней (запас 5 %), иначе — сама.
      * Трасса возвращается ломаной с углами: её рисуют редактор, страница проекта и листы.
      *
+     * @param  list<array{0: DesignFloor, 1: DesignDevice}>  $items
+     * @param  list<DesignFloor>  $floors
      * @return array{0: float, 1: list<string>, 2: array<int, list<array{0: int, 1: int}>>, 3: list<int>}
      */
     private function length(int $number, array $items, DesignDevice $panel, DesignFloor $panelFloor, array $floors): array
