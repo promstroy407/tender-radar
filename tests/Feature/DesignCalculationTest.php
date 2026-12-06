@@ -299,6 +299,7 @@ class DesignCalculationTest extends TestCase
             ->assertSee('Править трассы')
             ->assertDontSee('Скрыть трассы')
             ->assertSee('Трасса карандашом')
+            ->assertSee('Ластик')
             ->assertSee('"points":[[0,0],[100,0],[200,0],[100,0],[100,100]]', false);
     }
 
