@@ -23,9 +23,12 @@
         main.editor-page { max-width:none; padding:8px 12px 12px; }
         .editor { display:grid; grid-template-columns:190px minmax(0,1fr); gap:8px; height:calc(100dvh - 120px); min-height:420px; }
         .palette { display:flex; flex-direction:column; gap:4px; overflow-y:auto; }
-        .palette button { justify-content:flex-start; gap:6px; min-height:32px; font-size:13px; padding:0 8px; }
-        .palette button[aria-pressed="true"] { outline:3px solid var(--ink); }
-        .palette .mark { display:inline-flex; min-width:28px; justify-content:center; border-radius:6px; background:#fff; color:var(--ink); font-size:11px; padding:1px 3px; }
+        /* Палитра: значок в одной колонке, название слева, выбранный инструмент — тёмный (владелец 06.12). */
+        .palette button { display:flex; align-items:center; justify-content:flex-start; gap:8px; width:100%; min-height:34px; font-size:13px; line-height:1.2; padding:4px 8px; text-align:left; }
+        .palette button .name { flex:1; min-width:0; text-align:left; }
+        .palette button[aria-pressed="true"] { background:var(--ink, #111); border-color:var(--ink, #111); color:#fff; box-shadow:0 0 0 2px rgba(0,0,0,0.15); }
+        .palette button[aria-pressed="true"] .mark { background:#ffd54f; color:#111; }
+        .palette .mark { display:inline-flex; flex:none; width:34px; justify-content:center; border-radius:6px; background:#eef1f4; color:var(--ink); font-size:11px; font-weight:700; padding:2px 0; }
         .palette label { font-size:12px; }
         .work { display:flex; flex-direction:column; gap:6px; min-height:0; }
         .editor-bar { display:flex; flex:none; gap:6px; align-items:center; flex-wrap:wrap; }
@@ -57,13 +60,14 @@
 
     <div class="editor">
         <div class="palette" role="toolbar" aria-label="Что ставить">
-            <button type="button" class="secondary" id="pencil-tool" @disabled(! $floor->hasScale())><span class="mark">✏</span>Трасса карандашом</button>
-            <button type="button" class="secondary" id="frame-tool" data-frame="1"><span class="mark">▭</span>{{ $floor->hasDrawingScale() ? 'Обрезать лишнее' : ($floor->hasScale() ? 'Рамка и размеры' : 'Обвести дом') }}</button>
+            <button type="button" class="secondary" id="pencil-tool" @disabled(! $floor->hasScale())><span class="mark">✏</span><span class="name">Трасса карандашом</span></button>
+            <button type="button" class="secondary" id="eraser-tool" @disabled(! $floor->hasScale())><span class="mark">⌫</span><span class="name">Ластик</span></button>
+            <button type="button" class="secondary" id="frame-tool" data-frame="1"><span class="mark">▭</span><span class="name">{{ $floor->hasDrawingScale() ? 'Обрезать лишнее' : ($floor->hasScale() ? 'Рамка и размеры' : 'Обвести дом') }}</span></button>
             @foreach ($kinds as $kind)
-                <button type="button" class="secondary" data-tool="{{ $kind->value }}" @disabled(! $floor->hasScale())><span class="mark">{{ $kind->mark() }}</span>{{ $kind->label() }}</button>
+                <button type="button" class="secondary" data-tool="{{ $kind->value }}" @disabled(! $floor->hasScale())><span class="mark">{{ $kind->mark() }}</span><span class="name">{{ $kind->label() }}</span></button>
             @endforeach
             <div style="display:flex;gap:4px;align-items:center">
-                <button type="button" class="secondary" id="room-tool" style="flex:1" @disabled(! $floor->hasScale())><span class="mark">⬚</span>Комната</button>
+                <button type="button" class="secondary" id="room-tool" style="flex:1" @disabled(! $floor->hasScale())><span class="mark">⬚</span><span class="name">Комната</span></button>
                 <select id="room-kind" aria-label="Тип комнаты" style="flex:1;min-width:0">
                     @foreach ($roomKinds as $roomKind)
                         <option value="{{ $roomKind->value }}">{{ $roomKind->label() }}</option>
@@ -95,15 +99,7 @@
         <div class="work">
             <div class="editor-bar">
                 <p class="hint" id="hint" role="status"></p>
-                <button type="button" class="secondary small" data-pan="-1,0" aria-label="Сдвинуть план влево">←</button>
-                <button type="button" class="secondary small" data-pan="0,-1" aria-label="Сдвинуть план вверх">↑</button>
-                <button type="button" class="secondary small" data-pan="0,1" aria-label="Сдвинуть план вниз">↓</button>
-                <button type="button" class="secondary small" data-pan="1,0" aria-label="Сдвинуть план вправо">→</button>
-                <button type="button" class="secondary small" id="zoom-out" aria-label="Отдалить">−</button>
-                <button type="button" class="secondary small" id="zoom-in" aria-label="Приблизить">+</button>
                 <button type="button" class="secondary small" id="zoom-fit">Весь план</button>
-                <button type="button" class="secondary small" id="routes-edit">✏ Трассы карандашом</button>
-                <button type="button" class="secondary small" id="eraser-tool">Ластик</button>
                 <button type="button" class="small" id="save" @disabled(! $floor->hasScale())>Сохранить</button>
             </div>
 
@@ -226,11 +222,11 @@
         hint.textContent = state.framing
             ? (autoMmPerPx
                 ? (state.frame ? 'Рамка есть — нажмите «Готово», лишнее обрежется. Нарисовать заново — протяните мышкой ещё раз.'
-                    : 'Обведите рамкой нужный план (без соседних чертежей и штампа): зажмите мышку в углу и протяните до противоположного. Двигать план — стрелки ← ↑ ↓ → или правой кнопкой мыши.')
+                    : 'Обведите рамкой нужный план (без соседних чертежей и штампа): зажмите мышку в углу и протяните до противоположного. Двигать план — стрелками на клавиатуре или правой кнопкой мыши.')
                 : state.frame ? 'Рамка есть. Впишите длину и ширину дома ниже и нажмите «Готово». Нарисовать заново — просто протяните мышкой ещё раз.'
-                : 'Шаг 1. Обведите рамкой ТОЛЬКО дом — по наружным стенам нужного плана (не весь лист): зажмите мышку в углу стены и протяните до противоположного угла. Двигать план — стрелки ← ↑ ↓ → вверху или правой кнопкой мыши.')
+                : 'Шаг 1. Обведите рамкой ТОЛЬКО дом — по наружным стенам нужного плана (не весь лист): зажмите мышку в углу стены и протяните до противоположного угла. Двигать план — стрелками на клавиатуре или правой кнопкой мыши.')
             : t === 'room' ? 'Комната: сначала выберите тип в списке рядом, потом протяните рамку по стенам. Поменять тип готовой комнаты — Esc, щелчок внутри неё и выбор в списке.'
-            : t ? 'Щёлкайте по плану, где стоит «' + kinds[t].label + '». Колесо — приблизить; двигать план — перетащить мышкой, стрелки ← ↑ ↓ → или два пальца на тачпаде.'
+            : t ? 'Щёлкайте по плану, где стоит «' + kinds[t].label + '». Колесо — приблизить; двигать план — перетащить мышкой, стрелками на клавиатуре или двумя пальцами на тачпаде.'
             : 'Выберите слева, что ставить. Значок можно перетащить; выбранный удаляется клавишей Delete. Устройств: ' + state.devices.length + (state.dirty ? ' · есть несохранённое' : '');
     };
 
@@ -333,20 +329,8 @@
         const factor = e.ctrlKey ? Math.exp(-dy / 100) : (dy < 0 ? 1.2 : 1 / 1.2);
         zoomAt(factor, m.x, m.y);
     }, { passive: false });
-    document.querySelectorAll('[data-pan]').forEach((b) => b.addEventListener('click', () => {
-        const [x, y] = b.dataset.pan.split(',').map(Number);
-        const r = svg.getBoundingClientRect();
-        panBy(x * r.width / 3, y * r.height / 3);
-    }));
-    document.getElementById('zoom-in').addEventListener('click', () => { const c = center(); zoomAt(1.4, c.x, c.y); });
-    document.getElementById('zoom-out').addEventListener('click', () => { const c = center(); zoomAt(1 / 1.4, c.x, c.y); });
     document.getElementById('zoom-fit').addEventListener('click', fit);
     // Карандаш и ластик работают в любой момент; сохраняется всё вместе кнопкой «Сохранить».
-    document.getElementById('routes-edit').addEventListener('click', () => {
-        if (state.framing) return;
-        setTool(state.tool === 'pencil' ? null : 'pencil');
-        render();
-    });
     document.getElementById('eraser-tool').addEventListener('click', () => {
         if (state.framing) return;
         if (state.lines.length === 0) { setHint('Стирать нечего: нарисованных линий на этаже нет. Линии программы (пунктир) не стираются — нарисуйте свою.'); return; }
@@ -361,7 +345,6 @@
         document.querySelectorAll('[data-tool]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.tool === state.tool)));
         document.getElementById('room-tool').setAttribute('aria-pressed', String(state.tool === 'room'));
         document.getElementById('pencil-tool').setAttribute('aria-pressed', String(state.tool === 'pencil'));
-        document.getElementById('routes-edit').setAttribute('aria-pressed', String(state.tool === 'pencil'));
         document.getElementById('eraser-tool').setAttribute('aria-pressed', String(state.tool === 'eraser'));
         setHint();
     };
@@ -719,6 +702,7 @@
         return { line: { group, key, points: clean } };
     };
     document.getElementById('pencil-tool').addEventListener('click', () => {
+        if (state.framing) return;
         setTool(state.tool === 'pencil' ? null : 'pencil');
         render();
     });

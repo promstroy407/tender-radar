@@ -296,7 +296,7 @@ class DesignCalculationTest extends TestCase
         $this->actingAs($admin)->get('/design/'.$project->id)->assertOk()
             ->assertSee('<polyline points="0,0 100,0 200,0 100,0 100,100"', false);
         $this->actingAs($admin)->get('/design-floors/'.$floor->id)->assertOk()
-            ->assertSee('Трассы карандашом')
+            ->assertSee('Трасса карандашом')
             ->assertSee('Ластик')
             ->assertSee('Распаечная коробка')
             ->assertSee('Выключатель двухклавишный')
