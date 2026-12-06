@@ -36,6 +36,7 @@ use Illuminate\Support\Carbon;
  * @property-read DesignProject $project
  * @property-read Collection<int, DesignDevice> $devices
  * @property-read Collection<int, DesignRoom> $rooms
+ * @property-read Collection<int, DesignRoute> $routes
  */
 #[Fillable(['design_project_id', 'name', 'position', 'image_path', 'image_width', 'image_height', 'frame_x', 'frame_y', 'frame_w', 'frame_h', 'length_mm', 'width_mm', 'drawing_scale', 'image_dpi'])]
 class DesignFloor extends Model
@@ -85,6 +86,16 @@ class DesignFloor extends Model
     public function rooms(): HasMany
     {
         return $this->hasMany(DesignRoom::class)->orderBy('id');
+    }
+
+    /**
+     * Трассы групп, проведённые вручную.
+     *
+     * @return HasMany<DesignRoute, $this>
+     */
+    public function routes(): HasMany
+    {
+        return $this->hasMany(DesignRoute::class);
     }
 
     /** Этаж со страницы PDF: масштаб известен из чертежа, вписывать размеры не нужно. */

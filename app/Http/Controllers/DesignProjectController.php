@@ -17,6 +17,7 @@ use App\Http\Requests\DesignDrawingScaleRequest;
 use App\Http\Requests\DesignFrameRequest;
 use App\Http\Requests\DesignLayoutRequest;
 use App\Http\Requests\DesignProjectRequest;
+use App\Http\Requests\DesignRouteRequest;
 use App\Models\DesignDevice;
 use App\Models\DesignDocument;
 use App\Models\DesignFloor;
@@ -124,6 +125,21 @@ class DesignProjectController extends Controller
         ]);
     }
 
+    /** Трасса группы, проведённая вручную: длина кабеля дальше считается по ней. */
+    public function saveRoute(DesignRouteRequest $request, DesignFloor $floor, int $group): JsonResponse
+    {
+        $this->projects->saveRoute($floor, $group, $request->points());
+
+        return response()->json(['saved' => count($request->points())]);
+    }
+
+    public function resetRoute(DesignFloor $floor, int $group): JsonResponse
+    {
+        $this->projects->resetRoute($floor, $group);
+
+        return response()->json(['reset' => true]);
+    }
+
     /** Масштаб чертежа, если лист не 1:100 (редкость: по умолчанию его не трогают). */
     public function drawingScale(DesignDrawingScaleRequest $request, DesignFloor $floor): RedirectResponse
     {
@@ -198,7 +214,12 @@ class DesignProjectController extends Controller
         $routes = [];
         foreach ($calculation->groups as $group) {
             if (isset($group->routes[$floor->id])) {
-                $routes[] = ['group' => $group->number, 'color' => $this->colors->route($group), 'points' => $group->routes[$floor->id]];
+                $routes[] = [
+                    'group' => $group->number,
+                    'color' => $this->colors->route($group),
+                    'points' => $group->routes[$floor->id],
+                    'manual' => in_array($floor->id, $group->manualRouteFloors, true),
+                ];
             }
         }
 

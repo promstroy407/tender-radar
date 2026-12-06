@@ -98,6 +98,12 @@
                 <button type="button" class="secondary small" id="zoom-in" aria-label="Приблизить">+</button>
                 <button type="button" class="secondary small" id="zoom-fit">Весь план</button>
                 <button type="button" class="secondary small" id="routes-toggle" aria-pressed="true">Трассы</button>
+                <span id="route-tools" style="display:none">
+                    <button type="button" class="small" id="route-save">Сохранить трассу</button>
+                    <button type="button" class="secondary small" id="route-draw">Нарисовать заново</button>
+                    <button type="button" class="secondary small" id="route-auto">Автоматическая</button>
+                    <button type="button" class="secondary small" id="route-cancel">Отмена</button>
+                </span>
                 <button type="button" class="small" id="save" @disabled(! $floor->hasScale())>Сохранить</button>
             </div>
 
@@ -156,6 +162,8 @@
         // Комнаты — по ним собираются розеточные группы: кухня на 3, санузел отдельно, гостиная с прихожей вместе.
         rooms: @json($rooms),
         drawingRoom: null, selectedRoom: null,
+        // Правка трассы группы: {group, points, drawing}; points — ломаная в пикселях плана.
+        routeEdit: null,
         tool: null, selected: null, dirty: false,
         framing: !hasScale, frame: null,
         view: { x: 0, y: 0, w: W, h: H },
@@ -194,6 +202,12 @@
     const setHint = (text) => {
         if (text) { hint.textContent = text; return; }
         const t = state.tool;
+        if (state.routeEdit) {
+            hint.textContent = state.routeEdit.drawing
+                ? 'Гр.' + state.routeEdit.group + ': щёлкайте от щита через устройства — линия идёт под прямым углом (Alt — под любым). Закончить — Enter или двойной щелчок.'
+                : 'Гр.' + state.routeEdit.group + ': тяните точки изгибов. Двойной щелчок по линии — новая точка, по точке — убрать её. Потом «Сохранить трассу».';
+            return;
+        }
         hint.textContent = state.framing
             ? (autoMmPerPx
                 ? (state.frame ? 'Рамка есть — нажмите «Готово», лишнее обрежется. Нарисовать заново — протяните мышкой ещё раз.'
@@ -219,21 +233,32 @@
             }
         }
         routeLayer.replaceChildren();
+        const polyline = (pts) => pts.map((p) => p[0] + ',' + p[1]).join(' ');
         if (showRoutes && !state.dirty && !state.framing) {
-            routes.forEach((r) => {
-                const pts = [];
-                r.points.forEach((p, i) => {
-                    const prev = r.points[i - 1];
-                    if (prev && prev[0] !== p[0] && prev[1] !== p[1]) pts.push(p[0] + ',' + prev[1]);
-                    pts.push(p[0] + ',' + p[1]);
-                });
-                routeLayer.append(el('polyline', { points: pts.join(' '), fill: 'none', stroke: r.color, 'stroke-width': 2.5 * u, 'stroke-opacity': 0.85, 'stroke-linejoin': 'round' }));
+            routes.forEach((r, i) => {
+                const editing = state.routeEdit && state.routeEdit.group === r.group;
+                if (editing) return;
+                const line = el('polyline', { points: polyline(r.points), fill: 'none', stroke: r.color, 'stroke-width': 2.5 * u, 'stroke-opacity': state.routeEdit ? 0.3 : 0.85, 'stroke-linejoin': 'round', 'data-route': i, style: 'cursor:pointer' });
+                // Широкая невидимая полоса — чтобы по линии было легко попасть мышкой.
+                const hit = el('polyline', { points: polyline(r.points), fill: 'none', stroke: 'transparent', 'stroke-width': 12 * u, 'data-route': i, style: 'cursor:pointer' });
+                routeLayer.append(line, hit);
                 const s0 = r.points[1] || r.points[0];
                 const label = el('text', { x: s0[0] + 12 * u, y: s0[1] - 12 * u, 'font-size': 11 * u, 'font-family': 'sans-serif', 'font-weight': 700, fill: r.color });
-                label.textContent = 'гр.' + r.group;
+                label.textContent = 'гр.' + r.group + (r.manual ? ' ✎' : '');
                 routeLayer.append(label);
             });
         }
+        if (state.routeEdit) {
+            const re = state.routeEdit;
+            if (re.points.length > 0) {
+                routeLayer.append(el('polyline', { points: polyline(re.points), fill: 'none', stroke: '#000', 'stroke-width': 3 * u, 'stroke-linejoin': 'round', 'data-edit-line': 1 }));
+                routeLayer.append(el('polyline', { points: polyline(re.points), fill: 'none', stroke: 'transparent', 'stroke-width': 12 * u, 'data-edit-line': 1, style: 'cursor:copy' }));
+            }
+            re.points.forEach((p, i) => {
+                routeLayer.append(el('rect', { x: p[0] - 5 * u, y: p[1] - 5 * u, width: 10 * u, height: 10 * u, fill: '#fff', stroke: '#000', 'stroke-width': 1.5 * u, 'data-handle': i, style: 'cursor:move' }));
+            });
+        }
+        document.getElementById('route-tools').style.display = state.routeEdit ? 'contents' : 'none';
         roomLayer.replaceChildren();
         [...state.rooms, ...(state.drawingRoom ? [state.drawingRoom] : [])].forEach((r, i) => {
             const selected = i === state.selectedRoom;
@@ -347,6 +372,22 @@
         const p = point(e);
         const g = e.target.closest('g[data-index]');
         const pan = e.button === 2 || e.button === 1 || space;
+        if (!pan && state.routeEdit && !state.routeEdit.drawing && e.target.dataset.handle !== undefined) {
+            gesture = { type: 'handle', index: Number(e.target.dataset.handle) };
+            return;
+        }
+        if (!pan && !state.routeEdit && !state.tool && !state.framing && e.target.dataset.route !== undefined) {
+            const r = routes[Number(e.target.dataset.route)];
+            state.routeEdit = { group: r.group, points: r.points.map((q) => [q[0], q[1]]), drawing: false };
+            state.selected = null; state.selectedRoom = null;
+            render();
+            return;
+        }
+        if (state.routeEdit && !pan) {
+            // В правке трассы устройства не двигаем: щелчок — пустое место (сдвиг плана или точка трассы).
+            gesture = { type: 'pan', sx: e.clientX, sy: e.clientY, view: { ...state.view }, moved: false, place: p, alt: e.altKey };
+            return;
+        }
         if (!pan && !state.framing && g) {
             state.selected = Number(g.dataset.index);
             const d = state.devices[state.selected];
@@ -380,6 +421,20 @@
             gesture.dist = dist;
             return;
         }
+        if (gesture.type === 'handle') {
+            const pts = state.routeEdit.points;
+            const q = point(e);
+            // Прилипание к соседним точкам — чтобы линии шли ровно по горизонтали и вертикали.
+            const snap = 8 * unit();
+            [pts[gesture.index - 1], pts[gesture.index + 1]].forEach((n) => {
+                if (!n) return;
+                if (Math.abs(q.x - n[0]) < snap) q.x = n[0];
+                if (Math.abs(q.y - n[1]) < snap) q.y = n[1];
+            });
+            pts[gesture.index] = [q.x, q.y];
+            render();
+            return;
+        }
         if (gesture.type === 'device') {
             Object.assign(state.devices[gesture.index], point(e));
             gesture.moved = true; state.dirty = true; render();
@@ -411,6 +466,24 @@
         svg.classList.remove('panning');
         if (!gesture) return;
         const done = gesture; gesture = null;
+        if (done.type === 'handle') return;
+        if (done.type === 'pan' && !done.moved && state.routeEdit && state.routeEdit.drawing && done.place) {
+            const pts = state.routeEdit.points;
+            let q = [done.place.x, done.place.y];
+            // Прилипание к устройству рядом (щит, розетка…), иначе — под прямым углом к прошлой точке.
+            const near = state.devices.find((d) => Math.hypot(d.x - q[0], d.y - q[1]) < 10 * unit());
+            if (near) {
+                q = [near.x, near.y];
+            } else if (pts.length > 0 && !done.alt) {
+                const last = pts[pts.length - 1];
+                if (Math.abs(q[0] - last[0]) > Math.abs(q[1] - last[1])) q[1] = last[1]; else q[0] = last[0];
+            }
+            const last = pts[pts.length - 1];
+            if (!last || last[0] !== q[0] || last[1] !== q[1]) pts.push(q);
+            render();
+            return;
+        }
+        if (done.type === 'pan' && state.routeEdit) return;
         if (done.type === 'room') {
             const r = state.drawingRoom; state.drawingRoom = null;
             if (r && r.w >= 10 && r.h >= 10) {
@@ -457,7 +530,59 @@
     svg.addEventListener('pointerup', finish);
     svg.addEventListener('pointercancel', finish);
 
+    // Двойной щелчок: по точке — убрать её, по линии — добавить точку; в рисовании — закончить.
+    svg.addEventListener('dblclick', (e) => {
+        const re = state.routeEdit;
+        if (!re) return;
+        e.preventDefault();
+        if (re.drawing) {
+            re.drawing = false; render(); return;
+        }
+        if (e.target.dataset.handle !== undefined) {
+            if (re.points.length > 2) re.points.splice(Number(e.target.dataset.handle), 1);
+            render(); return;
+        }
+        if (e.target.dataset.editLine !== undefined) {
+            const q = point(e);
+            let best = 1, bestD = Infinity;
+            for (let i = 1; i < re.points.length; i++) {
+                const [a, b] = [re.points[i - 1], re.points[i]];
+                const len2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1;
+                const t = Math.max(0, Math.min(1, ((q.x - a[0]) * (b[0] - a[0]) + (q.y - a[1]) * (b[1] - a[1])) / len2));
+                const d = Math.hypot(q.x - (a[0] + t * (b[0] - a[0])), q.y - (a[1] + t * (b[1] - a[1])));
+                if (d < bestD) { bestD = d; best = i; }
+            }
+            re.points.splice(best, 0, [q.x, q.y]);
+            render();
+        }
+    });
+    const routeRequest = async (method, body) => {
+        const group = state.routeEdit.group;
+        const response = await fetch(@json(url('/design-floors/'.$floor->id.'/routes')) + '/' + group, {
+            method,
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token()) },
+            body: body ? JSON.stringify(body) : undefined,
+        });
+        if (!response.ok) {
+            const data = await response.json().catch(() => ({}));
+            setHint(data.errors ? Object.values(data.errors)[0][0] : 'Не сохранилось, попробуйте ещё раз.');
+            return;
+        }
+        try { sessionStorage.setItem('floor-view-{{ $floor->id }}', JSON.stringify(state.view)); } catch (err) {}
+        window.location.reload();
+    };
+    document.getElementById('route-save').addEventListener('click', () => {
+        if (state.routeEdit.points.length < 2) { setHint('Нужно хотя бы две точки трассы.'); return; }
+        routeRequest('PUT', { points: state.routeEdit.points });
+    });
+    document.getElementById('route-draw').addEventListener('click', () => { state.routeEdit.points = []; state.routeEdit.drawing = true; render(); });
+    document.getElementById('route-auto').addEventListener('click', () => {
+        if (confirm('Вернуть трассу, которую ведёт программа? Ваша трасса этой группы удалится.')) routeRequest('DELETE', null);
+    });
+    document.getElementById('route-cancel').addEventListener('click', () => { state.routeEdit = null; render(); });
+
     const removeSelected = () => {
+        if (state.routeEdit) return;
         if (state.selected !== null) {
             state.devices.splice(state.selected, 1); state.selected = null; state.dirty = true; render();
         } else if (state.selectedRoom !== null) {
@@ -472,7 +597,11 @@
     document.getElementById('delete').addEventListener('click', removeSelected);
     document.addEventListener('keydown', (e) => {
         if ((e.key === 'Delete' || e.key === 'Backspace') && e.target === document.body) { e.preventDefault(); removeSelected(); }
-        if (e.key === 'Escape') { setTool(null); state.selected = null; render(); }
+        if (e.key === 'Enter' && state.routeEdit && state.routeEdit.drawing) { state.routeEdit.drawing = false; render(); return; }
+        if (e.key === 'Escape') {
+            if (state.routeEdit) { state.routeEdit = null; render(); return; }
+            setTool(null); state.selected = null; render();
+        }
         const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
         if (arrows[e.key] && e.target === document.body) {
             e.preventDefault();

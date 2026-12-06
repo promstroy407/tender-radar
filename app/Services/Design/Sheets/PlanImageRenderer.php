@@ -58,8 +58,7 @@ class PlanImageRenderer
             $previous = null;
             foreach ($points as $point) {
                 if ($previous !== null) {
-                    imageline($canvas, $previous[0], $previous[1], $point[0], $previous[1], $color);
-                    imageline($canvas, $point[0], $previous[1], $point[0], $point[1], $color);
+                    imageline($canvas, $previous[0], $previous[1], $point[0], $point[1], $color);
                 }
                 $previous = $point;
             }

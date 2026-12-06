@@ -13,6 +13,7 @@ use App\Models\DesignDevice;
 use App\Models\DesignFloor;
 use App\Models\DesignProject;
 use App\Models\DesignRoom;
+use App\Models\DesignRoute;
 
 /**
  * Расчёт проекта по расстановке (этап 2 раздела «Проект»): группы, нагрузки,
@@ -63,6 +64,9 @@ class DesignCalculator
 
     private const float ROUTE_MARGIN = 1.15;
 
+    /** Запас к трассе, проведённой вручную: обходы и подъёмы, которых на плане не видно. */
+    private const float MANUAL_ROUTE_MARGIN = 1.05;
+
     private const float FLOOR_HEIGHT_M = 3.0;
 
     private const float PANEL_TAIL_M = 1.5;
@@ -95,7 +99,7 @@ class DesignCalculator
 
     public function calculate(DesignProject $project): ProjectCalculation
     {
-        $project->loadMissing(['floors.devices', 'floors.rooms']);
+        $project->loadMissing(['floors.devices', 'floors.rooms', 'floors.routes']);
         $floors = $project->floors->values();
         $threePhaseSupply = $project->phases === SupplyPhases::Three;
         $problems = [];
@@ -431,7 +435,7 @@ class DesignCalculator
         $breakerA = $this->breakerFor($current, $kind->minBreakerA());
         $section = $this->sectionFor($breakerA, $kind->minSectionMm2());
 
-        [$length, $lengthWarnings, $routes] = $this->length($items, $panel, $panelFloor, $floors);
+        [$length, $lengthWarnings, $routes, $manual] = $this->length($number, $items, $panel, $panelFloor, $floors);
         $warnings = [...$warnings, ...$lengthWarnings];
 
         $drop = $this->drop($length, $current, $section, $threePhase);
@@ -472,6 +476,7 @@ class DesignCalculator
             phase: $threePhase ? 'L1–L3' : null,
             warnings: $warnings,
             routes: $routes,
+            manualRouteFloors: $manual,
         );
     }
 
@@ -490,11 +495,14 @@ class DesignCalculator
      * Длина кабеля группы, м: по каждому этажу — от щита (или стояка) через все точки
      * по ближайшей, под прямыми углами, с запасом; плюс опуски, хвост в щите и стояки.
      *
+     * Если трассу группы на этаже провели вручную — длина по ней (запас 5 %), иначе — сама.
+     * Трасса возвращается ломаной с углами: её рисуют редактор, страница проекта и листы.
+     *
      * @param  list<array{0: DesignFloor, 1: DesignDevice}>  $items
      * @param  list<DesignFloor>  $floors
-     * @return array{0: float, 1: list<string>, 2: array<int, list<array{0: int, 1: int}>>}
+     * @return array{0: float, 1: list<string>, 2: array<int, list<array{0: int, 1: int}>>, 3: list<int>}
      */
-    private function length(array $items, DesignDevice $panel, DesignFloor $panelFloor, array $floors): array
+    private function length(int $number, array $items, DesignDevice $panel, DesignFloor $panelFloor, array $floors): array
     {
         $warnings = [];
         $byFloor = [];
@@ -505,6 +513,7 @@ class DesignCalculator
 
         $total = self::PANEL_TAIL_M;
         $routes = [];
+        $manualFloors = [];
         foreach ($byFloor as $part) {
             $floor = $part['floor'];
             $mm = (float) $floor->mmPerPixel();
@@ -523,13 +532,30 @@ class DesignCalculator
                 }
             }
 
+            foreach ($part['devices'] as $device) {
+                $total += self::DROP_M[$device->kind->value] ?? 0.0;
+            }
+
+            $manual = $floor->routes->first(fn (DesignRoute $route): bool => $route->group_no === $number);
+            if ($manual !== null && count($manual->points) >= 2) {
+                $points = array_map(fn (array $p): array => [(int) $p[0], (int) $p[1]], $manual->points);
+                $routes[$floor->id] = $points;
+                $manualFloors[] = $floor->id;
+                $total += $this->polylineLength($points) * $mm / 1000 * self::MANUAL_ROUTE_MARGIN;
+
+                continue;
+            }
+
             $route = 0.0;
             $point = $start;
             $points = [$start];
             foreach ($this->routeOrder($part['devices'], $start) as $device) {
                 $next = [$device->x, $device->y];
                 $route += $this->manhattan($point, $next);
-                $total += self::DROP_M[$device->kind->value] ?? 0.0;
+                // Угол под прямым углом — явной точкой: ломаную рисуют без догадок, её можно править.
+                if ($point[0] !== $next[0] && $point[1] !== $next[1]) {
+                    $points[] = [$next[0], $point[1]];
+                }
                 $points[] = $next;
                 $point = $next;
             }
@@ -537,7 +563,22 @@ class DesignCalculator
             $total += $route * $mm / 1000 * self::ROUTE_MARGIN;
         }
 
-        return [$total, $warnings, $routes];
+        return [$total, $warnings, $routes, $manualFloors];
+    }
+
+    /**
+     * Длина ломаной в пикселях.
+     *
+     * @param  list<array{0: int, 1: int}>  $points
+     */
+    private function polylineLength(array $points): float
+    {
+        $length = 0.0;
+        for ($i = 1, $n = count($points); $i < $n; $i++) {
+            $length += hypot($points[$i][0] - $points[$i - 1][0], $points[$i][1] - $points[$i - 1][1]);
+        }
+
+        return $length;
     }
 
     /** @return array{0: int, 1: int}|null */

@@ -112,6 +112,8 @@ Route::middleware('auth')->group(function (): void {
         Route::get('design-floors/{floor}', 'editFloor')->name('design.floors.edit');
         Route::put('design-floors/{floor}/layout', 'saveLayout')->name('design.floors.layout');
         Route::put('design-floors/{floor}/frame', 'frameFloor')->name('design.floors.frame');
+        Route::put('design-floors/{floor}/routes/{group}', 'saveRoute')->whereNumber('group')->name('design.floors.route');
+        Route::delete('design-floors/{floor}/routes/{group}', 'resetRoute')->whereNumber('group')->name('design.floors.route.reset');
         Route::put('design-floors/{floor}/drawing-scale', 'drawingScale')->name('design.floors.scale');
         Route::get('design/{project}/sheets.pdf', 'sheets')->name('design.sheets');
         Route::get('design-floors/{floor}/image', 'image')->name('design.floors.image');

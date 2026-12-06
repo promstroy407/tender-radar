@@ -297,7 +297,43 @@ class DesignCalculationTest extends TestCase
             ->assertSee('<polyline points="0,0 100,0 200,0 100,0 100,100"', false);
         $this->actingAs($admin)->get('/design-floors/'.$floor->id)->assertOk()
             ->assertSee('Трассы')
-            ->assertSee('"points":[[0,0],[100,0],[200,0],[100,100]]', false);
+            ->assertSee('"points":[[0,0],[100,0],[200,0],[100,0],[100,100]]', false);
+    }
+
+    public function test_manual_route_replaces_automatic_one(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $project = $this->houseWithLayout();
+        $floor = $project->floors()->firstOrFail();
+
+        // Свет — группа 1. Своя трасса: вниз 300 px и вправо 200 px = 500 px × 10 мм = 5 м, запас 5 %.
+        $this->actingAs($admin)->putJson('/design-floors/'.$floor->id.'/routes/1', ['points' => [[0, 0], [0, 300], [200, 300]]])
+            ->assertOk()->assertJson(['saved' => 3]);
+
+        $light = app(DesignCalculator::class)->calculate($project->fresh() ?? $project)->groups[0];
+        $this->assertSame([[0, 0], [0, 300], [200, 300]], $light->routes[$floor->id]);
+        $this->assertSame([$floor->id], $light->manualRouteFloors);
+        // 1,5 в щите + опуски (2 светильника по 0,5 + выключатель 1,5) + 5 × 1,05.
+        $this->assertEqualsWithDelta(9.25, $light->lengthM, 0.06);
+        $this->actingAs($admin)->get('/design-floors/'.$floor->id)->assertSee('"manual":true', false);
+
+        $this->actingAs($admin)->deleteJson('/design-floors/'.$floor->id.'/routes/1')->assertOk();
+        $light = app(DesignCalculator::class)->calculate($project->fresh() ?? $project)->groups[0];
+        $this->assertSame([], $light->manualRouteFloors);
+    }
+
+    public function test_manual_route_is_validated_and_admin_only(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $project = $this->houseWithLayout();
+        $floor = $project->floors()->firstOrFail();
+
+        $this->actingAs($admin)->putJson('/design-floors/'.$floor->id.'/routes/1', ['points' => [[0, 0]]])
+            ->assertUnprocessable()->assertJsonValidationErrors('points');
+        $this->actingAs($admin)->putJson('/design-floors/'.$floor->id.'/routes/1', ['points' => [[0, 0], [-5, 99999]]])
+            ->assertUnprocessable()->assertJsonValidationErrors(['points.1.0', 'points.1.1']);
+        $this->actingAs(User::factory()->create())->putJson('/design-floors/'.$floor->id.'/routes/1', ['points' => [[0, 0], [10, 0]]])
+            ->assertForbidden();
     }
 
     public function test_page_shows_calculation_and_sends_works_to_calculator(): void
