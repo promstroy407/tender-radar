@@ -104,6 +104,7 @@
                 <button type="button" class="secondary small" id="zoom-fit">Весь план</button>
                 <button type="button" class="secondary small" id="routes-edit">✏ Править трассы</button>
                 <button type="button" class="secondary small" id="eraser-tool">Ластик</button>
+                <span id="group-pick" style="display:none"></span>
                 <span id="route-tools" style="display:none">
                     <button type="button" class="small" id="route-save">Сохранить трассу</button>
                     <button type="button" class="secondary small" id="route-pencil">Карандашом</button>
@@ -418,6 +419,7 @@
             if (state.dirty) { setHint('Сначала сохраните расстановку — трассы считаются по сохранённой.'); return; }
             gesture = { type: 'pencil' };
             state.failedStroke = null;
+            hideGroupPick();
             state.stroke = [[p.x, p.y]];
             return;
         }
@@ -516,6 +518,36 @@
             applyView();
         }
     });
+    // Удачный рисунок сразу сохраняем: после перезагрузки трасса видна с пометкой ✎, карандаш остаётся включённым.
+    const saveStroke = (result) => {
+        state.failedStroke = null;
+        hideGroupPick();
+        state.routeEdit = { group: result.group, points: result.points, drawing: false, pencil: false, fromPencil: true };
+        render();
+        setHint('Гр.' + result.group + ': линия выровнена, сохраняю…');
+        routeRequest('PUT', { points: result.points });
+    };
+    const groupPick = document.getElementById('group-pick');
+    const hideGroupPick = () => { groupPick.style.display = 'none'; groupPick.replaceChildren(); };
+    const showGroupPick = (stroke) => {
+        groupPick.replaceChildren();
+        routes.forEach((r) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.className = 'secondary small';
+            b.style.color = r.color;
+            b.style.fontWeight = '700';
+            b.textContent = 'гр.' + r.group;
+            b.title = r.color === '#c62828' ? 'освещение' : 'розетки и силовые';
+            b.addEventListener('click', () => {
+                const result = cleanStroke(stroke, r.group);
+                if (result) saveStroke(result); else setHint('Не получилось выровнять линию для гр.' + r.group + ' — нарисуйте её ещё раз от щита.');
+            });
+            groupPick.append(b);
+        });
+        groupPick.style.display = 'contents';
+        setHint('Не понял, чья это линия. Нажмите номер группы (красные — свет, синие — розетки) или нарисуйте заново.');
+    };
     const finish = (e) => {
         pointers.delete(e.pointerId);
         svg.classList.remove('panning');
@@ -555,18 +587,13 @@
             state.stroke = null;
             const result = cleanStroke(stroke, state.routeEdit ? state.routeEdit.group : null);
             if (!result) {
-                // Неудачный рисунок остаётся на экране пунктиром — видно, что именно не подошло.
+                // Не понял, чья линия: рисунок остаётся пунктиром, владелец выбирает группу кнопкой.
                 state.failedStroke = stroke;
-                setHint('Не понял, какой группе эта линия: проведите её от щита через значки одной группы (розетки или светильники) — трассы групп показаны цветными линиями, ведите рядом с нужной.');
+                showGroupPick(stroke);
                 render();
                 return;
             }
-            state.failedStroke = null;
-            // Сразу сохраняем: после перезагрузки трасса видна с пометкой ✎, карандаш остаётся включённым.
-            state.routeEdit = { group: result.group, points: result.points, drawing: false, pencil: false, fromPencil: true };
-            render();
-            setHint('Гр.' + result.group + ': линия выровнена, сохраняю…');
-            routeRequest('PUT', { points: result.points });
+            saveStroke(result);
             return;
         }
         if (done.type === 'pan' && !done.moved && state.routeEdit && state.routeEdit.drawing && done.place) {
@@ -835,6 +862,8 @@
         if ((e.key === 'Delete' || e.key === 'Backspace') && e.target === document.body) { e.preventDefault(); removeSelected(); }
         if (e.key === 'Enter' && state.routeEdit && state.routeEdit.drawing) { state.routeEdit.drawing = false; render(); return; }
         if (e.key === 'Escape') {
+            state.failedStroke = null;
+            hideGroupPick();
             if (state.routeEdit) { state.routeEdit = null; render(); return; }
             state.stroke = null;
             setTool(null); state.selected = null; render();
