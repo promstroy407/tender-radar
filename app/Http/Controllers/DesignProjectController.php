@@ -194,7 +194,7 @@ class DesignProjectController extends Controller
             return back()->withErrors(['page' => $e->getMessage()]);
         }
 
-        return redirect()->route('design.floors.edit', $floor)->with('status', 'Этаж «'.$floor->name.'» создан со страницы '.$request->page().'. Если на листе несколько планов — «Обрезать лишнее»; дальше расставляйте оборудование.');
+        return redirect()->route('design.floors.edit', $floor)->with('status', 'Этаж «'.$floor->name.'» создан со страницы '.$request->page().'. Если на листе несколько планов — «Выбрать нужное»; дальше расставляйте оборудование.');
     }
 
     public function destroyDocument(DesignDocument $document): RedirectResponse

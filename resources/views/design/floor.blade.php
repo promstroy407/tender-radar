@@ -62,7 +62,7 @@
         <div class="palette" role="toolbar" aria-label="Что ставить">
             <button type="button" class="secondary" id="pencil-tool" @disabled(! $floor->hasScale())><span class="mark">✏</span><span class="name">Трасса карандашом</span></button>
             <button type="button" class="secondary" id="eraser-tool" @disabled(! $floor->hasScale())><span class="mark">⌫</span><span class="name">Ластик</span></button>
-            <button type="button" class="secondary" id="frame-tool" data-frame="1"><span class="mark">▭</span><span class="name">{{ $floor->hasDrawingScale() ? 'Обрезать лишнее' : ($floor->hasScale() ? 'Рамка и размеры' : 'Обвести дом') }}</span></button>
+            <button type="button" class="secondary" id="frame-tool" data-frame="1"><span class="mark">▭</span><span class="name">{{ $floor->hasDrawingScale() ? 'Выбрать нужное' : ($floor->hasScale() ? 'Рамка и размеры' : 'Обвести дом') }}</span></button>
             @foreach ($kinds as $kind)
                 <button type="button" class="secondary" data-tool="{{ $kind->value }}" @disabled(! $floor->hasScale())><span class="mark">{{ $kind->mark() }}</span><span class="name">{{ $kind->label() }}</span></button>
             @endforeach
