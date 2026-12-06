@@ -10,7 +10,8 @@ final readonly class GroupResult
     /**
      * @param  array<string, int>  $devices  подпись вида устройства => сколько
      * @param  list<string>  $warnings
-     * @param  array<int, list<array{0: int, 1: int}>>  $routes  трасса по этажам: id этажа => точки от щита (стояка) через устройства, пиксели плана
+     * @param  array<int, list<array{0: int, 1: int}>>  $routes  трасса по этажам: id этажа => ломаная от щита (стояка) через устройства, пиксели плана
+     * @param  list<int>  $manualRouteFloors  этажи, где трассу провели вручную
      */
     public function __construct(
         public int $number,
@@ -32,6 +33,7 @@ final readonly class GroupResult
         public ?string $phase,
         public array $warnings,
         public array $routes = [],
+        public array $manualRouteFloors = [],
     ) {}
 
     public function withPhase(string $phase): self
@@ -39,7 +41,7 @@ final readonly class GroupResult
         return new self(
             $this->number, $this->title, $this->kind, $this->auto, $this->devices, $this->powerKw, $this->currentA,
             $this->threePhase, $this->breaker, $this->breakerA, $this->sectionMm2, $this->cable, $this->lengthM,
-            $this->hiddenLengthM, $this->dropPercent, $this->totalDropPercent, $phase, $this->warnings, $this->routes,
+            $this->hiddenLengthM, $this->dropPercent, $this->totalDropPercent, $phase, $this->warnings, $this->routes, $this->manualRouteFloors,
         );
     }
 

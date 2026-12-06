@@ -149,6 +149,22 @@ class DesignProjectService
         return $floor;
     }
 
+    /**
+     * Трасса группы, проведённая вручную: заменяет прежнюю ручную трассу этой группы на этаже.
+     *
+     * @param  list<array{0: int, 1: int}>  $points
+     */
+    public function saveRoute(DesignFloor $floor, int $group, array $points): void
+    {
+        $floor->routes()->updateOrCreate(['group_no' => $group], ['points' => $points]);
+    }
+
+    /** Вернуть трассу, которую ведёт программа. */
+    public function resetRoute(DesignFloor $floor, int $group): void
+    {
+        $floor->routes()->where('group_no', $group)->delete();
+    }
+
     public function setDrawingScale(DesignFloor $floor, int $scale): void
     {
         $floor->update(['drawing_scale' => $scale]);

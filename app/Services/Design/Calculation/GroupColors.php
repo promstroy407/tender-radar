@@ -28,22 +28,12 @@ final class GroupColors
     }
 
     /**
-     * Ломаная трассы под прямыми углами: между точками — угол (сначала по горизонтали).
+     * Ломаная трассы для SVG: точки уже с углами (их ставит расчёт или человек в редакторе).
      *
      * @param  list<array{0: int, 1: int}>  $points
      */
     public function polyline(array $points): string
     {
-        $out = [];
-        $previous = null;
-        foreach ($points as $point) {
-            if ($previous !== null && $previous[0] !== $point[0] && $previous[1] !== $point[1]) {
-                $out[] = $point[0].','.$previous[1];
-            }
-            $out[] = $point[0].','.$point[1];
-            $previous = $point;
-        }
-
-        return implode(' ', $out);
+        return implode(' ', array_map(fn (array $p): string => $p[0].','.$p[1], $points));
     }
 }
