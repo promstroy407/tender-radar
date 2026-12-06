@@ -143,6 +143,7 @@
                     <g id="room-layer"></g>
                     <g id="route-layer"></g>
                     <g id="device-layer"></g>
+                    <g id="room-top"></g>
                 </svg>
             </div>
         </div>
@@ -180,6 +181,8 @@
     const layer = document.getElementById('device-layer');
     const frameLayer = document.getElementById('frame-layer');
     const roomLayer = document.getElementById('room-layer');
+    // Название комнаты и уголки — поверх значков, чтобы их можно было взять мышкой.
+    const roomTop = document.getElementById('room-top');
     const roomLabels = @json(collect($roomKinds)->mapWithKeys(fn ($k) => [$k->value => $k->label()]));
     const hint = document.getElementById('hint');
     const frameForm = document.getElementById('frame-form');
@@ -284,6 +287,7 @@
             routeLayer.append(el('polyline', { points: polyline(state.stroke), fill: 'none', stroke: state.tool === 'eraser' ? '#9e9e9e' : '#f57c00', 'stroke-width': 3 * u, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': 0.8 }));
         }
         roomLayer.replaceChildren();
+        roomTop.replaceChildren();
         [...state.rooms, ...(state.drawingRoom ? [state.drawingRoom] : [])].forEach((r, i) => {
             const selected = i === state.selectedRoom;
             roomLayer.append(el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: selected ? 'rgba(46,125,50,0.12)' : 'rgba(46,125,50,0.04)', stroke: '#2e7d32', 'stroke-width': (selected ? 2.5 : 1.5) * u, 'stroke-dasharray': (6 * u) + ' ' + (4 * u), 'pointer-events': 'none' }));
@@ -293,12 +297,19 @@
             const label = el('text', { x: r.x + 5 * u, y: r.y + 14 * u, 'font-size': 12 * u, 'font-family': 'sans-serif', fill: '#2e7d32', 'font-weight': 600, 'pointer-events': hit ? 'auto' : 'none', style: hit ? 'cursor:pointer' : '' });
             if (hit) label.setAttribute('data-room', i);
             label.textContent = roomLabels[r.kind] || r.kind;
-            roomLayer.append(label);
+            if (hit) {
+                // Белая подложка под названием: видно и легко попасть, даже если рядом значки.
+                const bg = el('rect', { x: r.x + 2 * u, y: r.y + 2 * u, width: (label.textContent.length * 7 + 8) * u, height: 16 * u, rx: 3 * u, fill: '#fff', 'fill-opacity': 0.85, stroke: '#2e7d32', 'stroke-width': u, 'data-room': i, style: 'cursor:pointer' });
+                roomTop.append(bg);
+                roomTop.append(label);
+            } else {
+                roomLayer.append(label);
+            }
             if (selected && i < state.rooms.length) {
                 // Уголки: тянуть — менять размер.
                 const k = 9 * u;
                 [['nw', r.x, r.y], ['ne', r.x + r.w, r.y], ['sw', r.x, r.y + r.h], ['se', r.x + r.w, r.y + r.h]].forEach(([c, x, y]) => {
-                    roomLayer.append(el('rect', { x: x - k / 2, y: y - k / 2, width: k, height: k, fill: '#fff', stroke: '#2e7d32', 'stroke-width': 2 * u, 'data-room-handle': c, style: 'cursor:' + (c === 'nw' || c === 'se' ? 'nwse-resize' : 'nesw-resize') }));
+                    roomTop.append(el('rect', { x: x - k / 2, y: y - k / 2, width: k, height: k, fill: '#fff', stroke: '#2e7d32', 'stroke-width': 2 * u, 'data-room-handle': c, style: 'cursor:' + (c === 'nw' || c === 'se' ? 'nwse-resize' : 'nesw-resize') }));
                 });
             }
         });
