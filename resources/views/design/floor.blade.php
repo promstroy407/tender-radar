@@ -229,7 +229,7 @@
                     : 'Обведите рамкой нужный план (без соседних чертежей и штампа): зажмите мышку в углу и протяните до противоположного. Двигать план — стрелки ← ↑ ↓ → или правой кнопкой мыши.')
                 : state.frame ? 'Рамка есть. Впишите длину и ширину дома ниже и нажмите «Готово». Нарисовать заново — просто протяните мышкой ещё раз.'
                 : 'Шаг 1. Обведите рамкой ТОЛЬКО дом — по наружным стенам нужного плана (не весь лист): зажмите мышку в углу стены и протяните до противоположного угла. Двигать план — стрелки ← ↑ ↓ → вверху или правой кнопкой мыши.')
-            : t === 'room' ? 'Протяните рамку по стенам комнаты — тип выбран рядом с кнопкой «Комната». Щелчок внутри комнаты выбирает её, Delete удаляет.'
+            : t === 'room' ? 'Комната: сначала выберите тип в списке рядом, потом протяните рамку по стенам. Поменять тип готовой комнаты — Esc, щелчок внутри неё и выбор в списке.'
             : t ? 'Щёлкайте по плану, где стоит «' + kinds[t].label + '». Колесо — приблизить; двигать план — перетащить мышкой, стрелки ← ↑ ↓ → или два пальца на тачпаде.'
             : 'Выберите слева, что ставить. Значок можно перетащить; выбранный удаляется клавишей Delete. Устройств: ' + state.devices.length + (state.dirty ? ' · есть несохранённое' : '');
     };
@@ -295,6 +295,9 @@
         });
         document.getElementById('delete').disabled = state.selected === null && state.selectedRoom === null;
         setHint();
+        if (state.selectedRoom !== null && !state.tool) {
+            hint.textContent = 'Выбрана комната «' + (roomLabels[state.rooms[state.selectedRoom].kind] || '') + '». Сменить тип — в списке рядом с кнопкой «Комната»; удалить — Delete. Снять выбор — Esc.';
+        }
     };
     const applyView = () => {
         const v = state.view;
@@ -354,6 +357,7 @@
 
     const setTool = (tool) => {
         state.tool = tool;
+        if (tool) state.selectedRoom = null;
         document.querySelectorAll('[data-tool]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.tool === state.tool)));
         document.getElementById('room-tool').setAttribute('aria-pressed', String(state.tool === 'room'));
         document.getElementById('pencil-tool').setAttribute('aria-pressed', String(state.tool === 'pencil'));
@@ -524,7 +528,8 @@
         if (done.type === 'room') {
             const r = state.drawingRoom; state.drawingRoom = null;
             if (r && r.w >= 10 && r.h >= 10) {
-                state.rooms.push(r); state.selectedRoom = state.rooms.length - 1; state.selected = null; state.dirty = true;
+                // Новую комнату не выделяем: иначе выбор типа для следующей комнаты менял бы эту (владелец 06.12).
+                state.rooms.push(r); state.selectedRoom = null; state.selected = null; state.dirty = true;
             }
             render();
             return;
@@ -736,6 +741,7 @@
         if (e.key === 'Escape') {
             state.failedStroke = null;
             state.stroke = null;
+            state.selectedRoom = null;
             setTool(null); state.selected = null; render();
         }
         const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
