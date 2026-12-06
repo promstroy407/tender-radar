@@ -35,6 +35,8 @@
         .canvas svg.panning { cursor:grabbing; }
         /* Режим «карандаш» — курсор-карандаш, остриё внизу слева (просьба владельца 06.12). */
         .canvas svg.pencil, .canvas svg.pencil * { cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 21l1.5-5.5L16 4l4 4L8.5 19.5z' fill='%23f5c542' stroke='%23000' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M16 4l2-2 4 4-2 2z' fill='%23e57373' stroke='%23000' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M3 21l1.5-5.5 4 4z' fill='%23555'/%3E%3C/svg%3E") 3 21, crosshair !important; }
+        /* Ластик стирает нарисованную трассу; горячая точка — нижний край. */
+        .canvas svg.eraser, .canvas svg.eraser * { cursor:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='24' viewBox='0 0 24 24'%3E%3Cpath d='M3 17l9-9 7 7-5 5H7z' fill='%23f48fb1' stroke='%23000' stroke-width='1.3' stroke-linejoin='round'/%3E%3Cpath d='M12 8l4-4 7 7-4 4z' fill='%2390caf9' stroke='%23000' stroke-width='1.3' stroke-linejoin='round'/%3E%3C/svg%3E") 5 19, crosshair !important; }
         .frame-form { display:flex; flex:none; gap:8px; align-items:end; flex-wrap:wrap; background:var(--hotbg, #fff4e5); border-radius:10px; padding:8px 10px; }
         .frame-form[hidden] { display:none; }
         .frame-form label { font-size:13px; }
@@ -101,6 +103,7 @@
                 <button type="button" class="secondary small" id="zoom-in" aria-label="Приблизить">+</button>
                 <button type="button" class="secondary small" id="zoom-fit">Весь план</button>
                 <button type="button" class="secondary small" id="routes-edit">✏ Править трассы</button>
+                <button type="button" class="secondary small" id="eraser-tool">Ластик</button>
                 <span id="route-tools" style="display:none">
                     <button type="button" class="small" id="route-save">Сохранить трассу</button>
                     <button type="button" class="secondary small" id="route-pencil">Карандашом</button>
@@ -205,6 +208,10 @@
     const setHint = (text) => {
         if (text) { hint.textContent = text; return; }
         const t = state.tool;
+        if (t === 'eraser') {
+            hint.textContent = 'Ластик: проведите по своей трассе (с пометкой ✎) — она сотрётся, вернётся трасса программы. Выключить — Esc или «Ластик».';
+            return;
+        }
         if (t === 'pencil' || (state.routeEdit && state.routeEdit.pencil)) {
             hint.textContent = 'Нарисуйте трассу пальцем или мышкой, как карандашом: от щита через розетки или светильники группы. Программа сама выровняет линию и поставит её на значки.';
             return;
@@ -240,6 +247,7 @@
             }
         }
         svg.classList.toggle('pencil', state.tool === 'pencil' || !!(state.routeEdit && state.routeEdit.pencil));
+        svg.classList.toggle('eraser', state.tool === 'eraser');
         routeLayer.replaceChildren();
         const polyline = (pts) => pts.map((p) => p[0] + ',' + p[1]).join(' ');
         if (!state.dirty && !state.framing) {
@@ -270,7 +278,7 @@
             routeLayer.append(el('polyline', { points: polyline(state.failedStroke), fill: 'none', stroke: '#f57c00', 'stroke-width': 2 * u, 'stroke-dasharray': (6 * u) + ' ' + (4 * u), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
         }
         if (state.stroke && state.stroke.length > 1) {
-            routeLayer.append(el('polyline', { points: polyline(state.stroke), fill: 'none', stroke: '#f57c00', 'stroke-width': 3 * u, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': 0.8 }));
+            routeLayer.append(el('polyline', { points: polyline(state.stroke), fill: 'none', stroke: state.tool === 'eraser' ? '#9e9e9e' : '#f57c00', 'stroke-width': 3 * u, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': 0.8 }));
         }
         document.getElementById('route-tools').style.display = state.routeEdit ? 'contents' : 'none';
         roomLayer.replaceChildren();
@@ -347,6 +355,13 @@
         setTool(state.tool === 'pencil' ? null : 'pencil');
         render();
     });
+    document.getElementById('eraser-tool').addEventListener('click', () => {
+        if (state.framing) return;
+        if (!routes.some((r) => r.manual)) { setHint('Стирать нечего: своих трасс (с пометкой ✎) на этаже нет.'); return; }
+        state.routeEdit = null;
+        setTool(state.tool === 'eraser' ? null : 'eraser');
+        render();
+    });
     window.addEventListener('resize', render);
 
     const setTool = (tool) => {
@@ -355,6 +370,7 @@
         document.getElementById('room-tool').setAttribute('aria-pressed', String(state.tool === 'room'));
         document.getElementById('pencil-tool').setAttribute('aria-pressed', String(state.tool === 'pencil'));
         document.getElementById('routes-edit').setAttribute('aria-pressed', String(state.tool === 'pencil'));
+        document.getElementById('eraser-tool').setAttribute('aria-pressed', String(state.tool === 'eraser'));
         setHint();
     };
     document.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(state.tool === b.dataset.tool ? null : b.dataset.tool)));
@@ -393,6 +409,11 @@
         const p = point(e);
         const g = e.target.closest('g[data-index]');
         const pan = e.button === 2 || e.button === 1 || space;
+        if (!pan && state.tool === 'eraser') {
+            gesture = { type: 'eraser' };
+            state.stroke = [[p.x, p.y]];
+            return;
+        }
         if (!pan && (state.tool === 'pencil' || (state.routeEdit && state.routeEdit.pencil))) {
             if (state.dirty) { setHint('Сначала сохраните расстановку — трассы считаются по сохранённой.'); return; }
             gesture = { type: 'pencil' };
@@ -449,7 +470,7 @@
             gesture.dist = dist;
             return;
         }
-        if (gesture.type === 'pencil') {
+        if (gesture.type === 'pencil' || gesture.type === 'eraser') {
             const q = point(e);
             const last = state.stroke[state.stroke.length - 1];
             if (Math.hypot(q.x - last[0], q.y - last[1]) > 2 * unit()) { state.stroke.push([q.x, q.y]); render(); }
@@ -501,6 +522,34 @@
         if (!gesture) return;
         const done = gesture; gesture = null;
         if (done.type === 'handle') return;
+        if (done.type === 'eraser') {
+            const stroke = state.stroke || [];
+            state.stroke = null;
+            const seg = (q, a, b) => {
+                const len2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1;
+                const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1])) / len2));
+                return Math.hypot(q[0] - (a[0] + t * (b[0] - a[0])), q[1] - (a[1] + t * (b[1] - a[1])));
+            };
+            const away = (r) => Math.min(...stroke.map((q) => {
+                let best = Infinity;
+                for (let i = 1; i < r.points.length; i++) best = Math.min(best, seg(q, r.points[i - 1], r.points[i]));
+                return best;
+            }));
+            const reach = 15 * unit();
+            let target = null, best = reach;
+            routes.forEach((r) => { if (r.manual && away(r) < best) { best = away(r); target = r; } });
+            if (!target) {
+                setHint(routes.some((r) => away(r) < reach)
+                    ? 'Это трасса программы — её не стереть: по ней считается кабель. Нарисуйте свою поверх карандашом.'
+                    : 'Ластиком проведите прямо по своей линии (с пометкой ✎).');
+                render();
+                return;
+            }
+            state.routeEdit = { group: target.group, points: [], drawing: false, pencil: false, fromEraser: true };
+            setHint('Гр.' + target.group + ': стираю вашу трассу…');
+            routeRequest('DELETE', null);
+            return;
+        }
         if (done.type === 'pencil') {
             const stroke = state.stroke || [];
             state.stroke = null;
@@ -754,6 +803,7 @@
             sessionStorage.setItem('floor-view-{{ $floor->id }}', JSON.stringify(state.view));
             // Рисовали карандашом — после перезагрузки карандаш остаётся включённым для следующей группы.
             if (state.routeEdit.fromPencil && method === 'PUT') sessionStorage.setItem('floor-pencil-{{ $floor->id }}', '1');
+            if (state.routeEdit.fromEraser) sessionStorage.setItem('floor-eraser-{{ $floor->id }}', '1');
         } catch (err) {}
         window.location.reload();
     };
@@ -833,6 +883,8 @@
     // Если рамка уже есть — сразу приближаем к дому; после сохранения — то же приближение, что было.
     let pencilAgain = false;
     try { pencilAgain = sessionStorage.getItem('floor-pencil-{{ $floor->id }}') === '1'; sessionStorage.removeItem('floor-pencil-{{ $floor->id }}'); } catch (e) {}
+    let eraserAgain = false;
+    try { eraserAgain = sessionStorage.getItem('floor-eraser-{{ $floor->id }}') === '1'; sessionStorage.removeItem('floor-eraser-{{ $floor->id }}'); } catch (e) {}
     let restored = null;
     try { restored = JSON.parse(sessionStorage.getItem('floor-view-{{ $floor->id }}') || 'null'); sessionStorage.removeItem('floor-view-{{ $floor->id }}'); } catch (e) {}
     if (restored && restored.w > 0) {
@@ -842,6 +894,11 @@
         state.view = { x: savedFrame.x - m, y: savedFrame.y - m, w: savedFrame.w + 2 * m, h: savedFrame.h + 2 * m };
     }
     applyView();
+    if (eraserAgain) {
+        setTool('eraser');
+        render();
+        setHint('Стёрто — вернулась трасса программы. Ластик включён. Выключить — Esc или «Ластик».');
+    }
     if (pencilAgain) {
         setTool('pencil');
         render();
