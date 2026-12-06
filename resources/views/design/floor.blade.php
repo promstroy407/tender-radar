@@ -100,7 +100,7 @@
                 <button type="button" class="secondary small" id="zoom-out" aria-label="Отдалить">−</button>
                 <button type="button" class="secondary small" id="zoom-in" aria-label="Приблизить">+</button>
                 <button type="button" class="secondary small" id="zoom-fit">Весь план</button>
-                <button type="button" class="secondary small" id="routes-edit">Править трассы</button>
+                <button type="button" class="secondary small" id="routes-edit">✏ Править трассы</button>
                 <span id="route-tools" style="display:none">
                     <button type="button" class="small" id="route-save">Сохранить трассу</button>
                     <button type="button" class="secondary small" id="route-pencil">Карандашом</button>
@@ -266,6 +266,9 @@
                 routeLayer.append(el('rect', { x: p[0] - 5 * u, y: p[1] - 5 * u, width: 10 * u, height: 10 * u, fill: '#fff', stroke: '#000', 'stroke-width': 1.5 * u, 'data-handle': i, style: 'cursor:move' }));
             });
         }
+        if (state.failedStroke && state.failedStroke.length > 1) {
+            routeLayer.append(el('polyline', { points: polyline(state.failedStroke), fill: 'none', stroke: '#f57c00', 'stroke-width': 2 * u, 'stroke-dasharray': (6 * u) + ' ' + (4 * u), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+        }
         if (state.stroke && state.stroke.length > 1) {
             routeLayer.append(el('polyline', { points: polyline(state.stroke), fill: 'none', stroke: '#f57c00', 'stroke-width': 3 * u, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': 0.8 }));
         }
@@ -334,16 +337,15 @@
     document.getElementById('zoom-in').addEventListener('click', () => { const c = center(); zoomAt(1.4, c.x, c.y); });
     document.getElementById('zoom-out').addEventListener('click', () => { const c = center(); zoomAt(1 / 1.4, c.x, c.y); });
     document.getElementById('zoom-fit').addEventListener('click', fit);
-    // «Править трассы»: снять выбранный значок (иначе щелчок по линии ставит устройство),
-    // показать трассы и подсказать, что делать дальше.
+    // «Править трассы» — сразу карандаш (владелец 06.12): рисуешь линию — она выравнивается
+    // и сохраняется сама; группа определяется по рисунку.
     document.getElementById('routes-edit').addEventListener('click', () => {
-        if (state.routeEdit || state.framing) return;
-        setTool(null);
-        setHint(state.dirty
-            ? 'Сначала нажмите «Сохранить» справа — программа пересчитает группы и покажет трассы.'
-            : routes.length === 0
-                ? 'Трасс пока нет: поставьте щит и устройства и нажмите «Сохранить».'
-                : 'Щёлкните по цветной линии нужной группы — появятся её точки и кнопки «Карандашом», «По точкам», «Автоматическая».');
+        if (state.framing) return;
+        if (state.dirty) { setHint('Сначала нажмите «Сохранить» справа — программа пересчитает группы и покажет трассы.'); return; }
+        if (routes.length === 0) { setHint('Трасс пока нет: поставьте щит и устройства и нажмите «Сохранить».'); return; }
+        state.routeEdit = null;
+        setTool(state.tool === 'pencil' ? null : 'pencil');
+        render();
     });
     window.addEventListener('resize', render);
 
@@ -352,6 +354,7 @@
         document.querySelectorAll('[data-tool]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.tool === state.tool)));
         document.getElementById('room-tool').setAttribute('aria-pressed', String(state.tool === 'room'));
         document.getElementById('pencil-tool').setAttribute('aria-pressed', String(state.tool === 'pencil'));
+        document.getElementById('routes-edit').setAttribute('aria-pressed', String(state.tool === 'pencil'));
         setHint();
     };
     document.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(state.tool === b.dataset.tool ? null : b.dataset.tool)));
@@ -393,6 +396,7 @@
         if (!pan && (state.tool === 'pencil' || (state.routeEdit && state.routeEdit.pencil))) {
             if (state.dirty) { setHint('Сначала сохраните расстановку — трассы считаются по сохранённой.'); return; }
             gesture = { type: 'pencil' };
+            state.failedStroke = null;
             state.stroke = [[p.x, p.y]];
             return;
         }
@@ -501,11 +505,19 @@
             const stroke = state.stroke || [];
             state.stroke = null;
             const result = cleanStroke(stroke, state.routeEdit ? state.routeEdit.group : null);
-            if (!result) { setHint('Линия не похожа на трассу группы — проведите её через значки группы, начиная от щита.'); render(); return; }
+            if (!result) {
+                // Неудачный рисунок остаётся на экране пунктиром — видно, что именно не подошло.
+                state.failedStroke = stroke;
+                setHint('Не понял, какой группе эта линия: проведите её от щита через значки одной группы (розетки или светильники) — трассы групп показаны цветными линиями, ведите рядом с нужной.');
+                render();
+                return;
+            }
+            state.failedStroke = null;
+            // Сразу сохраняем: после перезагрузки трасса видна с пометкой ✎, карандаш остаётся включённым.
             state.routeEdit = { group: result.group, points: result.points, drawing: false, pencil: false, fromPencil: true };
-            setTool(null);
             render();
-            setHint('Гр.' + result.group + ': линия выровнена. Поправьте точки, если нужно, и нажмите «Сохранить трассу».');
+            setHint('Гр.' + result.group + ': линия выровнена, сохраняю…');
+            routeRequest('PUT', { points: result.points });
             return;
         }
         if (done.type === 'pan' && !done.moved && state.routeEdit && state.routeEdit.drawing && done.place) {
@@ -633,16 +645,36 @@
             for (let i = 1; i < r.points.length; i++) best = Math.min(best, toSegment(q, r.points[i - 1], r.points[i]));
             return r.points.length === 1 ? dist(q, r.points[0]) : best;
         };
-        let route = null, bestScore = Infinity;
-        routes.forEach((r) => {
-            if (forcedGroup !== null && r.group !== forcedGroup) return;
-            // Похожесть в обе стороны: рисунок близко к трассе и трасса (её значки) близко к рисунку.
-            const there = raw.reduce((sum, q) => sum + toRoute(q, r), 0) / raw.length;
-            const back = r.points.reduce((sum, q) => sum + closest(q).d, 0) / r.points.length;
-            const score = there + back;
-            if (score < bestScore) { bestScore = score; route = r; }
+        // Чья трасса: группа значка, до которого рисунок дошёл последним (у щита трассы всех
+        // групп идут рядом, а конец рисунка — у своего значка). Рисовать можно и часть трассы.
+        // Нет значка рядом с рисунком — группа той трассы, на которую рисунок похож больше всего.
+        const groupOf = (d) => routes.find((r) => r.points.some((pt) => pt[0] === d.x && pt[1] === d.y));
+        let route = null, lastIndex = -1;
+        state.devices.forEach((d) => {
+            if (d.kind === 'panel') return;
+            const r = groupOf(d);
+            if (!r || (forcedGroup !== null && r.group !== forcedGroup)) return;
+            const c = closest([d.x, d.y]);
+            if (c.d < near && c.i > lastIndex) { lastIndex = c.i; route = r; }
         });
-        if (!route || (forcedGroup === null && bestScore > near * 4)) return null;
+        // Рисунок кончается прямо у значка — берём его (рядом может стоять значок другой группы).
+        const end = raw[raw.length - 1];
+        let endBest = near;
+        state.devices.forEach((d) => {
+            if (d.kind === 'panel') return;
+            const r = groupOf(d);
+            if (!r || (forcedGroup !== null && r.group !== forcedGroup)) return;
+            if (dist(end, [d.x, d.y]) < endBest) { endBest = dist(end, [d.x, d.y]); route = r; }
+        });
+        if (!route) {
+            let bestScore = Infinity;
+            routes.forEach((r) => {
+                if (forcedGroup !== null && r.group !== forcedGroup) return;
+                const there = raw.reduce((sum, q) => sum + toRoute(q, r), 0) / raw.length;
+                if (there < bestScore) { bestScore = there; route = r; }
+            });
+            if (!route || (forcedGroup === null && bestScore > near)) return null;
+        }
         // Значки группы — устройства, стоящие в её трассе.
         const devices = state.devices.filter((d) => route.points.some((pt) => pt[0] === d.x && pt[1] === d.y)).map((d) => [d.x, d.y]);
         const pts = raw.map((r) => [r[0], r[1]]);
@@ -813,7 +845,7 @@
     if (pencilAgain) {
         setTool('pencil');
         render();
-        setHint('Трасса сохранена. Карандаш включён — рисуйте трассу следующей группы. Выключить — Esc или кнопка «Трасса карандашом».');
+        setHint('Трасса сохранена (на плане — с пометкой ✎). Карандаш включён — рисуйте следующую группу. Выключить — Esc или «Править трассы».');
     }
 })();
 </script>
