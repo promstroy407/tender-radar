@@ -26,6 +26,9 @@
         /* Палитра: значок в одной колонке, название слева, выбранный инструмент — тёмный (владелец 06.12). */
         .palette button { display:flex; align-items:center; justify-content:flex-start; gap:8px; width:100%; min-height:34px; font-size:13px; line-height:1.2; padding:4px 8px; text-align:left; }
         .palette button .name { flex:1; min-width:0; text-align:left; }
+        /* «Комната» и тип новой комнаты — друг под другом, список во всю ширину. */
+        .palette .room-row { display:flex; flex-direction:column; gap:4px; }
+        .palette .room-row select { width:100%; }
         .palette button:not([aria-pressed="true"]) { background:#fff; color:var(--ink, #111); }
         .palette button[aria-pressed="true"] { background:var(--ink, #111); border-color:var(--ink, #111); color:#fff; box-shadow:0 0 0 2px rgba(0,0,0,0.15); }
         .palette button[aria-pressed="true"] .mark { background:#ffd54f; color:#111; }
@@ -50,6 +53,8 @@
             .palette { flex-direction:row; align-items:center; overflow-x:auto; overflow-y:hidden; height:48px; }
             .palette button { flex:none; width:auto; height:36px; min-height:36px; }
             .palette button .name { flex:none; white-space:nowrap; }
+            .palette .room-row { flex:none; flex-direction:row; align-items:center; }
+            .palette .room-row select { width:auto; }
             .palette label { flex:none; display:flex; align-items:center; gap:4px; white-space:nowrap; }
             .palette label input { width:70px; }
             .editor-bar .hint { flex-basis:100%; }
@@ -68,9 +73,9 @@
             @foreach ($kinds as $kind)
                 <button type="button" class="secondary" data-tool="{{ $kind->value }}" @disabled(! $floor->hasScale())><span class="mark">{{ $kind->mark() }}</span><span class="name">{{ $kind->label() }}</span></button>
             @endforeach
-            <div style="display:flex;gap:4px;align-items:center">
-                <button type="button" class="secondary" id="room-tool" style="flex:1" @disabled(! $floor->hasScale())><span class="mark">⬚</span><span class="name">Комната</span></button>
-                <select id="room-kind" aria-label="Тип комнаты" style="flex:1;min-width:0">
+            <div class="room-row">
+                <button type="button" class="secondary" id="room-tool" @disabled(! $floor->hasScale())><span class="mark">⬚</span><span class="name">Комната</span></button>
+                <select id="room-kind" aria-label="Тип новой комнаты" title="Тип новой комнаты">
                     @foreach ($roomKinds as $roomKind)
                         <option value="{{ $roomKind->value }}">{{ $roomKind->label() }}</option>
                     @endforeach
@@ -239,7 +244,7 @@
                     : 'Обведите рамкой нужный план (без соседних чертежей и штампа): зажмите мышку в углу и протяните до противоположного. Двигать план — стрелками на клавиатуре или правой кнопкой мыши.')
                 : state.frame ? 'Рамка есть. Впишите длину и ширину дома ниже и нажмите «Готово». Нарисовать заново — просто протяните мышкой ещё раз.'
                 : 'Шаг 1. Обведите рамкой ТОЛЬКО дом — по наружным стенам нужного плана (не весь лист): зажмите мышку в углу стены и протяните до противоположного угла. Двигать план — стрелками на клавиатуре или правой кнопкой мыши.')
-            : t === 'room' ? 'Комната: сначала выберите тип в списке рядом, потом протяните рамку по стенам. Поменять готовую комнату — Esc, затем щелчок по её зелёной рамке или названию.'
+            : t === 'room' ? 'Новая комната: выберите тип в списке под кнопкой и протяните рамку по стенам. Готовую комнату — щёлкните по её названию: сверху появится её тип.'
             : t ? 'Щёлкайте по плану, где стоит «' + kinds[t].label + '». Колесо — приблизить; двигать план — перетащить мышкой, стрелками на клавиатуре или двумя пальцами на тачпаде.'
             : 'Выберите слева, что ставить. Значок можно перетащить; выбранный удаляется клавишей Delete. Устройств: ' + state.devices.length + (state.dirty ? ' · есть несохранённое' : '');
     };
@@ -292,7 +297,8 @@
             const selected = i === state.selectedRoom;
             roomLayer.append(el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: selected ? 'rgba(46,125,50,0.12)' : 'rgba(46,125,50,0.04)', stroke: '#2e7d32', 'stroke-width': (selected ? 2.5 : 1.5) * u, 'stroke-dasharray': (6 * u) + ' ' + (4 * u), 'pointer-events': 'none' }));
             // Рамку и название можно взять мышкой: выбрать комнату, перетащить её (владелец 06.12).
-            const hit = i < state.rooms.length && !state.tool;
+            // Комнату можно взять и без инструмента, и с инструментом «Комната» (владелец 06.12).
+            const hit = i < state.rooms.length && (!state.tool || state.tool === 'room');
             if (hit) roomLayer.append(el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: 'none', stroke: 'transparent', 'stroke-width': 14 * u, 'pointer-events': 'stroke', 'data-room': i, style: 'cursor:move' }));
             const label = el('text', { x: r.x + 5 * u, y: r.y + 14 * u, 'font-size': 12 * u, 'font-family': 'sans-serif', fill: '#2e7d32', 'font-weight': 600, 'pointer-events': hit ? 'auto' : 'none', style: hit ? 'cursor:pointer' : '' });
             if (hit) label.setAttribute('data-room', i);
@@ -327,7 +333,7 @@
         document.getElementById('delete').disabled = state.selected === null && state.selectedRoom === null;
         setHint();
         const roomEdit = document.getElementById('room-edit');
-        const editing = state.selectedRoom !== null && !state.tool;
+        const editing = state.selectedRoom !== null && (!state.tool || state.tool === 'room');
         roomEdit.hidden = !editing;
         roomEdit.style.display = editing ? 'inline-flex' : 'none';
         if (editing) {
@@ -381,7 +387,7 @@
 
     const setTool = (tool) => {
         state.tool = tool;
-        if (tool) state.selectedRoom = null;
+        if (tool && tool !== 'room') state.selectedRoom = null;
         document.querySelectorAll('[data-tool]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.tool === state.tool)));
         document.getElementById('room-tool').setAttribute('aria-pressed', String(state.tool === 'room'));
         document.getElementById('pencil-tool').setAttribute('aria-pressed', String(state.tool === 'pencil'));
@@ -426,12 +432,13 @@
         const g = e.target.closest('g[data-index]');
         const pan = e.button === 2 || e.button === 1 || space;
         const handle = e.target.closest('[data-room-handle]');
-        if (!pan && !state.tool && !state.framing && handle && state.selectedRoom !== null) {
+        const roomsEditable = !state.tool || state.tool === 'room';
+        if (!pan && roomsEditable && !state.framing && handle && state.selectedRoom !== null) {
             gesture = { type: 'room-resize', corner: handle.dataset.roomHandle, start: p, orig: { ...state.rooms[state.selectedRoom] } };
             return;
         }
         const roomHit = e.target.closest('[data-room]');
-        if (!pan && !state.tool && !state.framing && roomHit) {
+        if (!pan && roomsEditable && !state.framing && roomHit) {
             state.selectedRoom = Number(roomHit.dataset.room);
             state.selected = null;
             gesture = { type: 'room-move', start: p, orig: { ...state.rooms[state.selectedRoom] } };
