@@ -665,11 +665,27 @@
                 out.push(Math.abs(p[0] - last[0]) >= Math.abs(p[1] - last[1]) ? [p[0], last[1]] : [last[0], p[1]]);
             }
         }
-        // Убрать повторы и точки посреди прямой.
+        // Чистовая: мелкие ступеньки (дрожание руки у значка) выравниваем по соседней точке,
+        // повторы и точки посреди прямой убираем, хвост после последнего значка обрезаем.
+        const tol = 12 * u;
+        for (let pass = 0; pass < 3; pass++) {
+            for (let i = 1; i < out.length; i++) {
+                const a = out[i - 1], b = out[i];
+                for (const k of [0, 1]) {
+                    if (a[k] !== b[k] && Math.abs(a[k] - b[k]) < tol) {
+                        if (isDevice(b) && !isDevice(a)) a[k] = b[k]; else if (!isDevice(b)) b[k] = a[k];
+                    }
+                }
+            }
+        }
+        let lastDevice = 0;
+        out.forEach((p, i) => { if (isDevice(p)) lastDevice = i; });
+        const trimmed = out.slice(0, lastDevice + 1);
         const clean = [];
-        out.forEach((p) => {
-            const a = clean[clean.length - 2], b = clean[clean.length - 1];
+        trimmed.forEach((p) => {
+            const b = clean[clean.length - 1];
             if (b && b[0] === p[0] && b[1] === p[1]) return;
+            const a = clean[clean.length - 2];
             if (a && b && !isDevice(b) && ((a[0] === b[0] && b[0] === p[0]) || (a[1] === b[1] && b[1] === p[1]))) clean.pop();
             clean.push(p);
         });
