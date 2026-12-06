@@ -157,7 +157,7 @@ class DesignProjectTest extends TestCase
         $floor->update(['drawing_scale' => 100, 'image_dpi' => 200]);
 
         $this->actingAs($admin)->get('/design-floors/'.$floor->id)->assertOk()
-            ->assertSee('Обрезать лишнее')->assertSee('чертёж 1:100')->assertDontSee('Длина дома (слева направо)');
+            ->assertSee('Выбрать нужное')->assertSee('чертёж 1:100')->assertDontSee('Длина дома (слева направо)');
 
         $this->actingAs($admin)->put('/design-floors/'.$floor->id.'/frame', ['x' => 200, 'y' => 150, 'w' => 500, 'h' => 400])
             ->assertRedirect('/design-floors/'.$floor->id);
