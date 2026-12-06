@@ -10,7 +10,7 @@ final readonly class GroupResult
     /**
      * @param  array<string, int>  $devices  подпись вида устройства => сколько
      * @param  list<string>  $warnings
-     * @param  array<int, list<array{0: int, 1: int}>>  $routes  трасса по этажам: id этажа => ломаная от щита (стояка) через устройства, пиксели плана
+     * @param  array<int, list<list<array{0: int, 1: int}>>>  $routes  трасса по этажам: id этажа => линии (ломаные от щита, стояка или устройства группы), пиксели плана
      * @param  list<int>  $manualRouteFloors  этажи, где трассу провели вручную
      */
     public function __construct(

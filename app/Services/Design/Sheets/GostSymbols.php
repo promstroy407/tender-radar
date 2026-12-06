@@ -40,6 +40,13 @@ class GostSymbols
                 imageline($image, $x, $y, $x + (int) round($r * 1.3), $y - (int) round($r * 1.3), $ink);
                 imageline($image, $x + (int) round($r * 1.3), $y - (int) round($r * 1.3), $x + (int) round($r * 1.8), $y - (int) round($r * 0.8), $ink);
                 break;
+            case DeviceKind::Switch2:
+                // Двухклавишный (ГОСТ 21.210): точка и отвод с двумя штрихами.
+                imagefilledellipse($image, $x, $y, (int) round($r * 1.1), (int) round($r * 1.1), $ink);
+                imageline($image, $x, $y, $x + (int) round($r * 1.3), $y - (int) round($r * 1.3), $ink);
+                imageline($image, $x + (int) round($r * 1.3), $y - (int) round($r * 1.3), $x + (int) round($r * 1.8), $y - (int) round($r * 0.8), $ink);
+                imageline($image, $x + (int) round($r * 0.8), $y - (int) round($r * 0.8), $x + (int) round($r * 1.3), $y - (int) round($r * 0.3), $ink);
+                break;
             case DeviceKind::Socket:
             case DeviceKind::SocketIp44:
                 // Полукруг выпуклостью в комнату, концами к стене; отвод из середины дуги — в комнату.
@@ -74,6 +81,12 @@ class GostSymbols
                 imagefilledrectangle($image, $x - $w, $y - $r, $x + $w, $y + $r, $paper);
                 imagefilledrectangle($image, $x - $w, $y - $r, $x, $y + $r, $ink);
                 imagerectangle($image, $x - $w, $y - $r, $x + $w, $y + $r, $ink);
+                break;
+            case DeviceKind::JunctionBox:
+                // Коробка ответвительная: квадрат с точкой.
+                imagefilledrectangle($image, $x - $r, $y - $r, $x + $r, $y + $r, $paper);
+                imagerectangle($image, $x - $r, $y - $r, $x + $r, $y + $r, $ink);
+                imagefilledellipse($image, $x, $y, (int) round($r * 0.6), (int) round($r * 0.6), $ink);
                 break;
             case DeviceKind::Riser:
                 imagefilledellipse($image, $x, $y, $d, $d, $paper);

@@ -217,7 +217,7 @@ class DesignProjectController extends Controller
                 $routes[] = [
                     'group' => $group->number,
                     'color' => $this->colors->route($group),
-                    'points' => $group->routes[$floor->id],
+                    'lines' => $group->routes[$floor->id],
                     'manual' => in_array($floor->id, $group->manualRouteFloors, true),
                 ];
             }
@@ -236,6 +236,7 @@ class DesignProjectController extends Controller
                 'x' => $device->x,
                 'y' => $device->y,
                 'group' => $device->group_no,
+                'key' => $device->key_no,
             ])->values()->all(),
             'rooms' => $floor->rooms->map(fn (DesignRoom $room): array => [
                 'kind' => $room->kind->value, 'x' => $room->x, 'y' => $room->y, 'w' => $room->w, 'h' => $room->h,
@@ -246,7 +247,7 @@ class DesignProjectController extends Controller
 
     public function saveLayout(DesignLayoutRequest $request, DesignFloor $floor): JsonResponse
     {
-        $this->projects->saveLayout($floor, $request->devices(), $request->rooms());
+        $this->projects->saveLayout($floor, $request->devices(), $request->rooms(), $request->routes());
 
         return response()->json(['saved' => count($request->devices())]);
     }

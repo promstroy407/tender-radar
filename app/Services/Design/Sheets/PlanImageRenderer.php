@@ -50,19 +50,21 @@ class PlanImageRenderer
 
         imagesetthickness($canvas, max(2, (int) round($unit * 0.8)));
         foreach ($calculation->groups as $group) {
-            $points = $group->routes[$floor->id] ?? null;
-            if ($points === null || ! $sheet->showsGroup($group)) {
+            $lines = $group->routes[$floor->id] ?? [];
+            if ($lines === [] || ! $sheet->showsGroup($group)) {
                 continue;
             }
             $color = $this->color($canvas, $this->colors->route($group));
-            $previous = null;
-            foreach ($points as $point) {
-                if ($previous !== null) {
-                    imageline($canvas, $previous[0], $previous[1], $point[0], $point[1], $color);
+            foreach ($lines as $points) {
+                $previous = null;
+                foreach ($points as $point) {
+                    if ($previous !== null) {
+                        imageline($canvas, $previous[0], $previous[1], $point[0], $point[1], $color);
+                    }
+                    $previous = $point;
                 }
-                $previous = $point;
             }
-            $label = $points[1] ?? $points[0];
+            $label = $lines[0][1] ?? $lines[0][0];
             imagettftext($canvas, $unit * 3.2, 0, (int) ($label[0] + $unit * 3), (int) ($label[1] - $unit * 3), $color, $font, 'гр.'.$group->number);
         }
 
@@ -75,6 +77,10 @@ class PlanImageRenderer
                     ? $this->wallDirection($original, $device->x, $device->y, (int) round($unit * 12))
                     : 0;
                 $this->symbols->draw($canvas, $device->kind, $device->x, $device->y, (int) round($unit * 2.2), $ink, $paper, $wall);
+                // Клавиша двухклавишного выключателя, от которой горит светильник: «а» или «б».
+                if ($device->key_no !== null) {
+                    imagettftext($canvas, $unit * 3.0, 0, (int) ($device->x + $unit * 2.6), (int) ($device->y + $unit * 4.2), $ink, $font, $device->key_no === 1 ? 'а' : 'б');
+                }
             }
         }
 

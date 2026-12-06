@@ -67,7 +67,7 @@ class ProjectSheets
         $planSheets = [];
         foreach (PlanSheetKind::cases() as $kind) {
             foreach ($project->floors as $floor) {
-                $own = $floor->devices->filter(fn (DesignDevice $device): bool => $kind->shows($device->kind) && ! in_array($device->kind, [DeviceKind::Panel, DeviceKind::Riser], true));
+                $own = $floor->devices->filter(fn (DesignDevice $device): bool => $kind->shows($device->kind) && ! in_array($device->kind, [DeviceKind::Panel, DeviceKind::Riser, DeviceKind::JunctionBox], true));
                 if ($own->isNotEmpty()) {
                     $planSheets[] = [$floor, $kind];
                 }

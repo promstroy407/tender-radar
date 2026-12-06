@@ -102,16 +102,8 @@
                 <button type="button" class="secondary small" id="zoom-out" aria-label="Отдалить">−</button>
                 <button type="button" class="secondary small" id="zoom-in" aria-label="Приблизить">+</button>
                 <button type="button" class="secondary small" id="zoom-fit">Весь план</button>
-                <button type="button" class="secondary small" id="routes-edit">✏ Править трассы</button>
+                <button type="button" class="secondary small" id="routes-edit">✏ Трассы карандашом</button>
                 <button type="button" class="secondary small" id="eraser-tool">Ластик</button>
-                <span id="group-pick" style="display:none"></span>
-                <span id="route-tools" style="display:none">
-                    <button type="button" class="small" id="route-save">Сохранить трассу</button>
-                    <button type="button" class="secondary small" id="route-pencil">Карандашом</button>
-                    <button type="button" class="secondary small" id="route-draw">По точкам</button>
-                    <button type="button" class="secondary small" id="route-auto">Автоматическая</button>
-                    <button type="button" class="secondary small" id="route-cancel">Отмена</button>
-                </span>
                 <button type="button" class="small" id="save" @disabled(! $floor->hasScale())>Сохранить</button>
             </div>
 
@@ -170,8 +162,9 @@
         // Комнаты — по ним собираются розеточные группы: кухня на 3, санузел отдельно, гостиная с прихожей вместе.
         rooms: @json($rooms),
         drawingRoom: null, selectedRoom: null,
-        // Правка трассы группы: {group, points, drawing}; points — ломаная в пикселях плана.
-        routeEdit: null,
+        // Нарисованные линии: {group, key, points}. Линия от щита — новая группа, от устройства —
+        // его группа; устройства на линии входят в группу (решение владельца 06.12).
+        lines: [],
         tool: null, selected: null, dirty: false,
         framing: !hasScale, frame: null,
         view: { x: 0, y: 0, w: W, h: H },
@@ -185,8 +178,21 @@
     const frameForm = document.getElementById('frame-form');
     const NS = 'http://www.w3.org/2000/svg';
     const colors = @json($groupColors);
-    // Трассы групп по последней сохранённой расстановке (считает сервер); после правок — до сохранения скрыты.
+    // Трассы групп по последней сохранённой расстановке (считает сервер). Нарисованные (manual)
+    // переходят в state.lines и правятся здесь же; трассы программы после правок скрыты до сохранения.
     const routes = @json($routes);
+    const LIGHT = ['lamp', 'lamp_outdoor', 'switch', 'switch_2'];
+    const SOCKET = ['socket', 'socket_ip44'];
+    routes.filter((r) => r.manual).forEach((r) => r.lines.forEach((points) => state.lines.push({ group: r.group, key: null, points })));
+    // Группа устройства: заданная (нарисованной линией или вручную) или та, что дала программа.
+    const autoGroup = (d) => { const r = routes.find((x) => !x.manual && x.lines.some((l) => l.some((p) => p[0] === d.x && p[1] === d.y))); return r ? r.group : null; };
+    const groupOf = (d) => d.group || autoGroup(d);
+    state.devices.forEach((d) => { if (d.group && state.lines.some((l) => l.group === d.group)) d.byLine = true; });
+    // Клавиша линии (двухклавишный выключатель) — по светильникам на ней: продолжение линии её сохраняет.
+    state.lines.forEach((l) => {
+        const lamp = state.devices.find((d) => d.key && l.points.some((p) => p[0] === d.x && p[1] === d.y));
+        if (lamp) l.key = lamp.key;
+    });
     const routeLayer = document.getElementById('route-layer');
     const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
@@ -210,17 +216,11 @@
         if (text) { hint.textContent = text; return; }
         const t = state.tool;
         if (t === 'eraser') {
-            hint.textContent = 'Ластик: проведите по своей трассе (с пометкой ✎) — она сотрётся, вернётся трасса программы. Выключить — Esc или «Ластик».';
+            hint.textContent = 'Ластик: проведите по нарисованной линии — она сотрётся, устройства на ней вернутся в группы программы. Выключить — Esc или «Ластик».';
             return;
         }
-        if (t === 'pencil' || (state.routeEdit && state.routeEdit.pencil)) {
-            hint.textContent = 'Нарисуйте трассу пальцем или мышкой, как карандашом: от щита через розетки или светильники группы. Программа сама выровняет линию и поставит её на значки.';
-            return;
-        }
-        if (state.routeEdit) {
-            hint.textContent = state.routeEdit.drawing
-                ? 'Гр.' + state.routeEdit.group + ': щёлкайте от щита через устройства — линия идёт под прямым углом (Alt — под любым). Закончить — Enter или двойной щелчок.'
-                : 'Гр.' + state.routeEdit.group + ': тяните точки изгибов. Двойной щелчок по линии — новая точка, по точке — убрать её. Потом «Сохранить трассу».';
+        if (t === 'pencil') {
+            hint.textContent = 'Карандаш: линия от щита (ЩР или стояка) — новая группа; от розетки или светильника — та же группа. Значки на линии и на её конце входят в группу. Сохранить — в конце, кнопкой «Сохранить».';
             return;
         }
         hint.textContent = state.framing
@@ -247,41 +247,33 @@
                 frameLayer.append(t);
             }
         }
-        svg.classList.toggle('pencil', state.tool === 'pencil' || !!(state.routeEdit && state.routeEdit.pencil));
+        svg.classList.toggle('pencil', state.tool === 'pencil');
         svg.classList.toggle('eraser', state.tool === 'eraser');
         routeLayer.replaceChildren();
         const polyline = (pts) => pts.map((p) => p[0] + ',' + p[1]).join(' ');
+        const label = (pt, text, color) => {
+            const t = el('text', { x: pt[0] + 12 * u, y: pt[1] - 12 * u, 'font-size': 11 * u, 'font-family': 'sans-serif', 'font-weight': 700, fill: color });
+            t.textContent = text;
+            routeLayer.append(t);
+        };
         if (!state.dirty && !state.framing) {
-            routes.forEach((r, i) => {
-                const editing = state.routeEdit && state.routeEdit.group === r.group;
-                if (editing) return;
-                const line = el('polyline', { points: polyline(r.points), fill: 'none', stroke: r.color, 'stroke-width': 2.5 * u, 'stroke-opacity': state.routeEdit ? 0.3 : 0.85, 'stroke-linejoin': 'round', 'data-route': i, style: 'cursor:pointer' });
-                // Широкая невидимая полоса — чтобы по линии было легко попасть мышкой.
-                const hit = el('polyline', { points: polyline(r.points), fill: 'none', stroke: 'transparent', 'stroke-width': 12 * u, 'data-route': i, style: 'cursor:pointer' });
-                routeLayer.append(line, hit);
-                const s0 = r.points[1] || r.points[0];
-                const label = el('text', { x: s0[0] + 12 * u, y: s0[1] - 12 * u, 'font-size': 11 * u, 'font-family': 'sans-serif', 'font-weight': 700, fill: r.color });
-                label.textContent = 'гр.' + r.group + (r.manual ? ' ✎' : '');
-                routeLayer.append(label);
+            routes.filter((r) => !r.manual && !state.lines.some((l) => l.group === r.group)).forEach((r) => {
+                r.lines.forEach((pts) => routeLayer.append(el('polyline', { points: polyline(pts), fill: 'none', stroke: r.color, 'stroke-width': 2 * u, 'stroke-opacity': 0.55, 'stroke-dasharray': (6 * u) + ' ' + (3 * u), 'stroke-linejoin': 'round' })));
+                label(r.lines[0][1] || r.lines[0][0], 'гр.' + r.group, r.color);
             });
         }
-        if (state.routeEdit) {
-            const re = state.routeEdit;
-            if (re.points.length > 0) {
-                routeLayer.append(el('polyline', { points: polyline(re.points), fill: 'none', stroke: '#000', 'stroke-width': 3 * u, 'stroke-linejoin': 'round', 'data-edit-line': 1 }));
-                routeLayer.append(el('polyline', { points: polyline(re.points), fill: 'none', stroke: 'transparent', 'stroke-width': 12 * u, 'data-edit-line': 1, style: 'cursor:copy' }));
-            }
-            re.points.forEach((p, i) => {
-                routeLayer.append(el('rect', { x: p[0] - 5 * u, y: p[1] - 5 * u, width: 10 * u, height: 10 * u, fill: '#fff', stroke: '#000', 'stroke-width': 1.5 * u, 'data-handle': i, style: 'cursor:move' }));
-            });
-        }
+        const labelled = new Set();
+        state.lines.forEach((l) => {
+            const color = groupColor(l.group);
+            routeLayer.append(el('polyline', { points: polyline(l.points), fill: 'none', stroke: color, 'stroke-width': 3 * u, 'stroke-opacity': 0.9, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+            if (!labelled.has(l.group)) { labelled.add(l.group); label(l.points[1] || l.points[0], 'гр.' + l.group + ' ✎', color); }
+        });
         if (state.failedStroke && state.failedStroke.length > 1) {
             routeLayer.append(el('polyline', { points: polyline(state.failedStroke), fill: 'none', stroke: '#f57c00', 'stroke-width': 2 * u, 'stroke-dasharray': (6 * u) + ' ' + (4 * u), 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
         }
         if (state.stroke && state.stroke.length > 1) {
             routeLayer.append(el('polyline', { points: polyline(state.stroke), fill: 'none', stroke: state.tool === 'eraser' ? '#9e9e9e' : '#f57c00', 'stroke-width': 3 * u, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': 0.8 }));
         }
-        document.getElementById('route-tools').style.display = state.routeEdit ? 'contents' : 'none';
         roomLayer.replaceChildren();
         [...state.rooms, ...(state.drawingRoom ? [state.drawingRoom] : [])].forEach((r, i) => {
             const selected = i === state.selectedRoom;
@@ -295,9 +287,9 @@
             const g = el('g', { 'data-index': i });
             g.append(el('circle', { cx: d.x, cy: d.y, r: R, fill: d.group ? colors[(d.group - 1) % colors.length] : '#455a64', 'fill-opacity': 0.9, stroke: i === state.selected ? '#000' : '#fff', 'stroke-width': (i === state.selected ? 3 : 1.5) * u }));
             const t = el('text', { x: d.x, y: d.y + 3.2 * u, 'text-anchor': 'middle', 'font-size': 8.5 * u, 'font-family': 'sans-serif', 'font-weight': 600, fill: '#fff', 'pointer-events': 'none' });
-            t.textContent = (kinds[d.kind]?.mark || '?') + (d.group ? d.group : '');
+            t.textContent = (kinds[d.kind]?.mark || '?') + (d.group ? d.group : '') + (d.key ? (d.key === 1 ? 'а' : 'б') : '');
             const title = el('title', {});
-            title.textContent = (kinds[d.kind]?.label || d.kind) + (d.group ? ', группа ' + d.group : '');
+            title.textContent = (kinds[d.kind]?.label || d.kind) + (d.group ? ', группа ' + d.group : '') + (d.key ? ', клавиша ' + (d.key === 1 ? 'а' : 'б') : '');
             g.append(t, title);
             layer.append(g);
         });
@@ -346,20 +338,15 @@
     document.getElementById('zoom-in').addEventListener('click', () => { const c = center(); zoomAt(1.4, c.x, c.y); });
     document.getElementById('zoom-out').addEventListener('click', () => { const c = center(); zoomAt(1 / 1.4, c.x, c.y); });
     document.getElementById('zoom-fit').addEventListener('click', fit);
-    // «Править трассы» — сразу карандаш (владелец 06.12): рисуешь линию — она выравнивается
-    // и сохраняется сама; группа определяется по рисунку.
+    // Карандаш и ластик работают в любой момент; сохраняется всё вместе кнопкой «Сохранить».
     document.getElementById('routes-edit').addEventListener('click', () => {
         if (state.framing) return;
-        if (state.dirty) { setHint('Сначала нажмите «Сохранить» справа — программа пересчитает группы и покажет трассы.'); return; }
-        if (routes.length === 0) { setHint('Трасс пока нет: поставьте щит и устройства и нажмите «Сохранить».'); return; }
-        state.routeEdit = null;
         setTool(state.tool === 'pencil' ? null : 'pencil');
         render();
     });
     document.getElementById('eraser-tool').addEventListener('click', () => {
         if (state.framing) return;
-        if (!routes.some((r) => r.manual)) { setHint('Стирать нечего: своих трасс (с пометкой ✎) на этаже нет.'); return; }
-        state.routeEdit = null;
+        if (state.lines.length === 0) { setHint('Стирать нечего: нарисованных линий на этаже нет. Линии программы (пунктир) не стираются — нарисуйте свою.'); return; }
         setTool(state.tool === 'eraser' ? null : 'eraser');
         render();
     });
@@ -415,28 +402,10 @@
             state.stroke = [[p.x, p.y]];
             return;
         }
-        if (!pan && (state.tool === 'pencil' || (state.routeEdit && state.routeEdit.pencil))) {
-            if (state.dirty) { setHint('Сначала сохраните расстановку — трассы считаются по сохранённой.'); return; }
+        if (!pan && state.tool === 'pencil') {
             gesture = { type: 'pencil' };
             state.failedStroke = null;
-            hideGroupPick();
             state.stroke = [[p.x, p.y]];
-            return;
-        }
-        if (!pan && state.routeEdit && !state.routeEdit.drawing && e.target.dataset.handle !== undefined) {
-            gesture = { type: 'handle', index: Number(e.target.dataset.handle) };
-            return;
-        }
-        if (!pan && !state.routeEdit && !state.tool && !state.framing && e.target.dataset.route !== undefined) {
-            const r = routes[Number(e.target.dataset.route)];
-            state.routeEdit = { group: r.group, points: r.points.map((q) => [q[0], q[1]]), drawing: false };
-            state.selected = null; state.selectedRoom = null;
-            render();
-            return;
-        }
-        if (state.routeEdit && !pan) {
-            // В правке трассы устройства не двигаем: щелчок — пустое место (сдвиг плана или точка трассы).
-            gesture = { type: 'pan', sx: e.clientX, sy: e.clientY, view: { ...state.view }, moved: false, place: p, alt: e.altKey };
             return;
         }
         if (!pan && !state.framing && g) {
@@ -478,20 +447,6 @@
             if (Math.hypot(q.x - last[0], q.y - last[1]) > 2 * unit()) { state.stroke.push([q.x, q.y]); render(); }
             return;
         }
-        if (gesture.type === 'handle') {
-            const pts = state.routeEdit.points;
-            const q = point(e);
-            // Прилипание к соседним точкам — чтобы линии шли ровно по горизонтали и вертикали.
-            const snap = 8 * unit();
-            [pts[gesture.index - 1], pts[gesture.index + 1]].forEach((n) => {
-                if (!n) return;
-                if (Math.abs(q.x - n[0]) < snap) q.x = n[0];
-                if (Math.abs(q.y - n[1]) < snap) q.y = n[1];
-            });
-            pts[gesture.index] = [q.x, q.y];
-            render();
-            return;
-        }
         if (gesture.type === 'device') {
             Object.assign(state.devices[gesture.index], point(e));
             gesture.moved = true; state.dirty = true; render();
@@ -518,101 +473,54 @@
             applyView();
         }
     });
-    // Удачный рисунок сразу сохраняем: после перезагрузки трасса видна с пометкой ✎, карандаш остаётся включённым.
-    const saveStroke = (result) => {
-        state.failedStroke = null;
-        hideGroupPick();
-        state.routeEdit = { group: result.group, points: result.points, drawing: false, pencil: false, fromPencil: true };
-        render();
-        setHint('Гр.' + result.group + ': линия выровнена, сохраняю…');
-        routeRequest('PUT', { points: result.points });
-    };
-    const groupPick = document.getElementById('group-pick');
-    const hideGroupPick = () => { groupPick.style.display = 'none'; groupPick.replaceChildren(); };
-    const showGroupPick = (stroke) => {
-        groupPick.replaceChildren();
-        routes.forEach((r) => {
-            const b = document.createElement('button');
-            b.type = 'button';
-            b.className = 'secondary small';
-            b.style.color = r.color;
-            b.style.fontWeight = '700';
-            b.textContent = 'гр.' + r.group;
-            b.title = r.color === '#c62828' ? 'освещение' : 'розетки и силовые';
-            b.addEventListener('click', () => {
-                const result = cleanStroke(stroke, r.group);
-                if (result) saveStroke(result); else setHint('Не получилось выровнять линию для гр.' + r.group + ' — нарисуйте её ещё раз от щита.');
-            });
-            groupPick.append(b);
-        });
-        groupPick.style.display = 'contents';
-        setHint('Не понял, чья это линия. Нажмите номер группы (красные — свет, синие — розетки) или нарисуйте заново.');
-    };
     const finish = (e) => {
         pointers.delete(e.pointerId);
         svg.classList.remove('panning');
         if (!gesture) return;
         const done = gesture; gesture = null;
-        if (done.type === 'handle') return;
         if (done.type === 'eraser') {
             const stroke = state.stroke || [];
             state.stroke = null;
-            const seg = (q, a, b) => {
-                const len2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1;
-                const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1])) / len2));
-                return Math.hypot(q[0] - (a[0] + t * (b[0] - a[0])), q[1] - (a[1] + t * (b[1] - a[1])));
-            };
-            const away = (r) => Math.min(...stroke.map((q) => {
-                let best = Infinity;
-                for (let i = 1; i < r.points.length; i++) best = Math.min(best, seg(q, r.points[i - 1], r.points[i]));
-                return best;
-            }));
             const reach = 15 * unit();
-            let target = null, best = reach;
-            routes.forEach((r) => { if (r.manual && away(r) < best) { best = away(r); target = r; } });
-            if (!target) {
-                setHint(routes.some((r) => away(r) < reach)
-                    ? 'Это трасса программы — её не стереть: по ней считается кабель. Нарисуйте свою поверх карандашом.'
-                    : 'Ластиком проведите прямо по своей линии (с пометкой ✎).');
+            let target = -1, best = reach;
+            state.lines.forEach((l, i) => {
+                const d = Math.min(...stroke.map((q) => toLine(q, l.points)));
+                if (d < best) { best = d; target = i; }
+            });
+            if (target === -1) {
+                setHint('Ластиком проведите прямо по нарисованной линии. Пунктир — линия программы, её не стереть: нарисуйте свою.');
                 render();
                 return;
             }
-            state.routeEdit = { group: target.group, points: [], drawing: false, pencil: false, fromEraser: true };
-            setHint('Гр.' + target.group + ': стираю вашу трассу…');
-            routeRequest('DELETE', null);
+            const gone = state.lines.splice(target, 1)[0];
+            // Устройства, которые попали в группу только этой линией, возвращаются к программе.
+            state.devices.forEach((d) => {
+                if (d.byLine && d.group === gone.group && !state.lines.some((l) => l.group === gone.group && toLine([d.x, d.y], l.points) < reach)) {
+                    d.group = null; d.key = null; d.byLine = false;
+                }
+            });
+            state.dirty = true;
+            render();
+            setHint('Линия гр.' + gone.group + ' стёрта. Ластик включён. Не забудьте «Сохранить».');
             return;
         }
         if (done.type === 'pencil') {
             const stroke = state.stroke || [];
             state.stroke = null;
-            const result = cleanStroke(stroke, state.routeEdit ? state.routeEdit.group : null);
-            if (!result) {
-                // Не понял, чья линия: рисунок остаётся пунктиром, владелец выбирает группу кнопкой.
+            const result = lineFromStroke(stroke);
+            if (result.error) {
                 state.failedStroke = stroke;
-                showGroupPick(stroke);
                 render();
+                setHint(result.error);
                 return;
             }
-            saveStroke(result);
-            return;
-        }
-        if (done.type === 'pan' && !done.moved && state.routeEdit && state.routeEdit.drawing && done.place) {
-            const pts = state.routeEdit.points;
-            let q = [done.place.x, done.place.y];
-            // Прилипание к устройству рядом (щит, розетка…), иначе — под прямым углом к прошлой точке.
-            const near = state.devices.find((d) => Math.hypot(d.x - q[0], d.y - q[1]) < 10 * unit());
-            if (near) {
-                q = [near.x, near.y];
-            } else if (pts.length > 0 && !done.alt) {
-                const last = pts[pts.length - 1];
-                if (Math.abs(q[0] - last[0]) > Math.abs(q[1] - last[1])) q[1] = last[1]; else q[0] = last[0];
-            }
-            const last = pts[pts.length - 1];
-            if (!last || last[0] !== q[0] || last[1] !== q[1]) pts.push(q);
+            state.failedStroke = null;
+            state.lines.push(result.line);
+            state.dirty = true;
             render();
+            setHint(groupReport(result.line.group));
             return;
         }
-        if (done.type === 'pan' && state.routeEdit) return;
         if (done.type === 'room') {
             const r = state.drawingRoom; state.drawingRoom = null;
             if (r && r.w >= 10 && r.h >= 10) {
@@ -639,9 +547,21 @@
         if (done.type === 'pan' && !done.moved) {
             if (state.tool && kinds[state.tool] && done.place) {
                 const group = parseInt(document.getElementById('group').value, 10);
-                state.devices.push({ kind: state.tool, x: done.place.x, y: done.place.y, group: group >= 1 && group <= 99 ? group : null });
+                const device = { kind: state.tool, x: done.place.x, y: done.place.y, group: group >= 1 && group <= 99 ? group : null, key: null };
+                // Поставили на нарисованную линию (обычно — на её конец): устройство входит в её группу.
+                const near = 12 * unit();
+                let line = null, best = near;
+                state.lines.forEach((l) => { const d = toLine([device.x, device.y], l.points); if (d < best) { best = d; line = l; } });
+                if (line && !['panel', 'riser'].includes(device.kind)) {
+                    const end = line.points[line.points.length - 1];
+                    if (Math.hypot(end[0] - device.x, end[1] - device.y) < near) { device.x = end[0]; device.y = end[1]; }
+                    device.group = line.group; device.byLine = true;
+                    if (line.key && ['lamp', 'lamp_outdoor'].includes(device.kind)) device.key = line.key;
+                }
+                state.devices.push(device);
                 state.selected = state.devices.length - 1;
                 state.dirty = true;
+                if (device.byLine) { render(); setHint(groupReport(device.group)); return; }
             } else {
                 state.selected = null;
                 // Щелчок внутри комнаты — выбрать её (самую маленькую из подходящих).
@@ -659,32 +579,6 @@
     svg.addEventListener('pointerup', finish);
     svg.addEventListener('pointercancel', finish);
 
-    // Двойной щелчок: по точке — убрать её, по линии — добавить точку; в рисовании — закончить.
-    svg.addEventListener('dblclick', (e) => {
-        const re = state.routeEdit;
-        if (!re) return;
-        e.preventDefault();
-        if (re.drawing) {
-            re.drawing = false; render(); return;
-        }
-        if (e.target.dataset.handle !== undefined) {
-            if (re.points.length > 2) re.points.splice(Number(e.target.dataset.handle), 1);
-            render(); return;
-        }
-        if (e.target.dataset.editLine !== undefined) {
-            const q = point(e);
-            let best = 1, bestD = Infinity;
-            for (let i = 1; i < re.points.length; i++) {
-                const [a, b] = [re.points[i - 1], re.points[i]];
-                const len2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1;
-                const t = Math.max(0, Math.min(1, ((q.x - a[0]) * (b[0] - a[0]) + (q.y - a[1]) * (b[1] - a[1])) / len2));
-                const d = Math.hypot(q.x - (a[0] + t * (b[0] - a[0])), q.y - (a[1] + t * (b[1] - a[1])));
-                if (d < bestD) { bestD = d; best = i; }
-            }
-            re.points.splice(best, 0, [q.x, q.y]);
-            render();
-        }
-    });
     // Карандаш: рисунок от руки → ровная трасса. Группа — та, через чьи значки прошла линия;
     // точки рядом со значками встают на значки, остальное упрощается и выпрямляется под прямым углом.
     const simplify = (pts, eps, keep) => {
@@ -703,75 +597,86 @@
         rec(0, pts.length - 1);
         return out;
     };
-    const cleanStroke = (raw, forcedGroup) => {
-        if (raw.length < 2) return null;
+    const toSegment = (q, a, b) => {
+        const len2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1;
+        const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1])) / len2));
+        return Math.hypot(q[0] - (a[0] + t * (b[0] - a[0])), q[1] - (a[1] + t * (b[1] - a[1])));
+    };
+    const toLine = (q, pts) => {
+        if (pts.length === 1) return Math.hypot(q[0] - pts[0][0], q[1] - pts[0][1]);
+        let best = Infinity;
+        for (let i = 1; i < pts.length; i++) best = Math.min(best, toSegment(q, pts[i - 1], pts[i]));
+        return best;
+    };
+    const membersOf = (group) => state.devices.filter((d) => groupOf(d) === group);
+    // Цвет линии: свет — красный, розетки и силовые — синий (как на листах), пустая группа — серый.
+    const groupColor = (group) => {
+        const m = membersOf(group);
+        if (m.some((d) => !LIGHT.includes(d.kind) && !['panel', 'riser', 'junction_box'].includes(d.kind))) return '#1565c0';
+        return m.some((d) => LIGHT.includes(d.kind)) ? '#c62828' : '#757575';
+    };
+    const groupReport = (group) => {
+        const m = membersOf(group);
+        const sockets = m.filter((d) => SOCKET.includes(d.kind)).length;
+        const lights = m.filter((d) => LIGHT.includes(d.kind)).length;
+        let text = 'Гр.' + group + ': розеток ' + sockets + ', света и выключателей ' + lights + '.';
+        if (sockets > 6) text += ' Внимание: розеток больше 6 — обычно в группе до 6.';
+        if (sockets > 0 && lights > 0) text += ' Внимание: свет и розетки в одной группе — по СП 256 их разводят разными линиями.';
+        return text + ' Продолжайте рисовать; в конце — «Сохранить».';
+    };
+    const nextGroup = () => Math.max(0, ...routes.map((r) => r.group), ...state.devices.map((d) => d.group || 0), ...state.lines.map((l) => l.group)) + 1;
+    // Рисунок от руки → ровная линия под прямыми углами, со значками группы.
+    // Начало — щит, стояк, устройство или конец другой нарисованной линии.
+    const lineFromStroke = (raw) => {
+        if (raw.length < 2) return { error: 'Слишком короткая линия — проведите от щита или от устройства группы.' };
         const u = unit();
         const near = 20 * u;
         const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
         const closest = (pt) => raw.reduce((best, r, i) => (dist(r, pt) < best.d ? { i, d: dist(r, pt) } : best), { i: 0, d: Infinity });
-        // Чья трасса: та, на которую рисунок похож больше всего — среднее расстояние от точек
-        // рисунка до её линии наименьшее (трассы разных групп часто идут рядом от одного щита).
-        const toSegment = (q, a, b) => {
-            const len2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1;
-            const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1])) / len2));
-            return Math.hypot(q[0] - (a[0] + t * (b[0] - a[0])), q[1] - (a[1] + t * (b[1] - a[1])));
-        };
-        const toRoute = (q, r) => {
-            let best = Infinity;
-            for (let i = 1; i < r.points.length; i++) best = Math.min(best, toSegment(q, r.points[i - 1], r.points[i]));
-            return r.points.length === 1 ? dist(q, r.points[0]) : best;
-        };
-        // Чья трасса: группа значка, до которого рисунок дошёл последним (у щита трассы всех
-        // групп идут рядом, а конец рисунка — у своего значка). Рисовать можно и часть трассы.
-        // Нет значка рядом с рисунком — группа той трассы, на которую рисунок похож больше всего.
-        const groupOf = (d) => routes.find((r) => r.points.some((pt) => pt[0] === d.x && pt[1] === d.y));
-        let route = null, lastIndex = -1;
+        // Откуда линия.
+        let anchor = null, best = near;
         state.devices.forEach((d) => {
-            if (d.kind === 'panel') return;
-            const r = groupOf(d);
-            if (!r || (forcedGroup !== null && r.group !== forcedGroup)) return;
-            const c = closest([d.x, d.y]);
-            if (c.d < near && c.i > lastIndex) { lastIndex = c.i; route = r; }
+            const dd = dist(raw[0], [d.x, d.y]) - (['panel', 'riser'].includes(d.kind) ? near / 2 : 0);
+            if (dd < best) { best = dd; anchor = d; }
         });
-        // Рисунок кончается прямо у значка — берём его (рядом может стоять значок другой группы).
-        const end = raw[raw.length - 1];
-        let endBest = near;
-        state.devices.forEach((d) => {
-            if (d.kind === 'panel') return;
-            const r = groupOf(d);
-            if (!r || (forcedGroup !== null && r.group !== forcedGroup)) return;
-            if (dist(end, [d.x, d.y]) < endBest) { endBest = dist(end, [d.x, d.y]); route = r; }
-        });
-        if (!route) {
-            let bestScore = Infinity;
-            routes.forEach((r) => {
-                if (forcedGroup !== null && r.group !== forcedGroup) return;
-                const there = raw.reduce((sum, q) => sum + toRoute(q, r), 0) / raw.length;
-                if (there < bestScore) { bestScore = there; route = r; }
-            });
-            if (!route || (forcedGroup === null && bestScore > near)) return null;
+        let group = null, key = null, start = null;
+        if (anchor) {
+            start = [anchor.x, anchor.y];
+            if (['panel', 'riser'].includes(anchor.kind)) {
+                group = nextGroup();
+            } else {
+                group = groupOf(anchor);
+                if (!group) {
+                    group = nextGroup(); anchor.group = group; anchor.byLine = true;
+                } else if (!anchor.group) {
+                    // Группу дала программа — закрепляем её за всеми её устройствами этажа,
+                    // иначе после сохранения программа разнесла бы их по другим номерам.
+                    state.devices.forEach((d) => { if (!d.group && autoGroup(d) === group) d.group = group; });
+                }
+                if (anchor.kind === 'switch_2') {
+                    const used = state.lines.filter((l) => l.group === group && l.key && l.points[0][0] === anchor.x && l.points[0][1] === anchor.y).length;
+                    key = Math.min(2, used + 1);
+                } else if (anchor.key) {
+                    key = anchor.key;
+                }
+            }
+        } else {
+            const from = state.lines.find((l) => l.points.some((p) => dist(p, raw[0]) < near) || toLine(raw[0], l.points) < near / 2);
+            if (!from) return { error: 'Начните линию от щита (ЩР), стояка, розетки, выключателя или светильника — или от другой нарисованной линии.' };
+            group = from.group; key = from.key;
+            let bp = from.points[0];
+            from.points.forEach((p) => { if (dist(p, raw[0]) < dist(bp, raw[0])) bp = p; });
+            start = dist(bp, raw[0]) < near ? bp : raw[0].map(Math.round);
         }
-        // Значки группы — устройства, стоящие в её трассе.
-        const devices = state.devices.filter((d) => route.points.some((pt) => pt[0] === d.x && pt[1] === d.y)).map((d) => [d.x, d.y]);
+        // Какие значки задела линия (кроме щита, стояка и начала).
+        const touched = state.devices.filter((d) => d !== anchor && !['panel', 'riser'].includes(d.kind) && closest([d.x, d.y]).d < near);
         const pts = raw.map((r) => [r[0], r[1]]);
         const keep = new Set([0, pts.length - 1]);
-        devices.forEach((d) => {
-            const c = closest(d);
-            if (c.d < near) { pts[c.i] = d; keep.add(c.i); }
-        });
-        // Начало — всегда у щита (стояка) этой группы.
-        const start = route.points[0];
-        let keepAll = keep;
-        if (dist(pts[0], start) < near * 1.5) {
-            pts[0] = start;
-        } else {
-            pts.unshift(start);
-            keepAll = new Set([0, ...[...keep].map((i) => i + 1)]);
-        }
-        const simple = simplify(pts, 10 * u, keepAll);
-        // Под прямым углом: каждый отрезок — по горизонтали или вертикали; к значку — уголком.
+        touched.forEach((d) => { const c = closest([d.x, d.y]); pts[c.i] = [d.x, d.y]; keep.add(c.i); });
+        pts[0] = start;
+        const simple = simplify(pts, 10 * u, keep);
+        const isDevice = (pt) => (pt[0] === start[0] && pt[1] === start[1]) || touched.some((d) => d.x === pt[0] && d.y === pt[1]);
         const out = [simple[0]];
-        const isDevice = (pt) => devices.some((d) => d[0] === pt[0] && d[1] === pt[1]) || (pt[0] === start[0] && pt[1] === start[1]);
         for (let i = 1; i < simple.length; i++) {
             const last = out[out.length - 1], p = simple[i];
             if (isDevice(p)) {
@@ -781,8 +686,7 @@
                 out.push(Math.abs(p[0] - last[0]) >= Math.abs(p[1] - last[1]) ? [p[0], last[1]] : [last[0], p[1]]);
             }
         }
-        // Чистовая: мелкие ступеньки (дрожание руки у значка) выравниваем по соседней точке,
-        // повторы и точки посреди прямой убираем, хвост после последнего значка обрезаем.
+        // Мелкие ступеньки (дрожание руки) выравниваем, повторы и точки посреди прямой убираем.
         const tol = 12 * u;
         for (let pass = 0; pass < 3; pass++) {
             for (let i = 1; i < out.length; i++) {
@@ -794,58 +698,27 @@
                 }
             }
         }
-        let lastDevice = 0;
-        out.forEach((p, i) => { if (isDevice(p)) lastDevice = i; });
-        const trimmed = out.slice(0, lastDevice + 1);
         const clean = [];
-        trimmed.forEach((p) => {
+        out.forEach((p) => {
             const b = clean[clean.length - 1];
             if (b && b[0] === p[0] && b[1] === p[1]) return;
             const a = clean[clean.length - 2];
             if (a && b && !isDevice(b) && ((a[0] === b[0] && b[0] === p[0]) || (a[1] === b[1] && b[1] === p[1]))) clean.pop();
-            clean.push(p);
+            clean.push([Math.round(p[0]), Math.round(p[1])]);
         });
-        return clean.length >= 2 ? { group: route.group, points: clean } : null;
+        if (clean.length < 2) return { error: 'Слишком короткая линия — проведите от щита или от устройства группы.' };
+        touched.forEach((d) => {
+            d.group = group; d.byLine = true;
+            if (key && ['lamp', 'lamp_outdoor'].includes(d.kind)) d.key = key;
+        });
+        return { line: { group, key, points: clean } };
     };
     document.getElementById('pencil-tool').addEventListener('click', () => {
-        state.routeEdit = null;
         setTool(state.tool === 'pencil' ? null : 'pencil');
         render();
     });
-    document.getElementById('route-pencil').addEventListener('click', () => { state.routeEdit.pencil = true; state.routeEdit.points = []; render(); });
-
-    const routeRequest = async (method, body) => {
-        const group = state.routeEdit.group;
-        const response = await fetch(@json(url('/design-floors/'.$floor->id.'/routes')) + '/' + group, {
-            method,
-            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token()) },
-            body: body ? JSON.stringify(body) : undefined,
-        });
-        if (!response.ok) {
-            const data = await response.json().catch(() => ({}));
-            setHint(data.errors ? Object.values(data.errors)[0][0] : 'Не сохранилось, попробуйте ещё раз.');
-            return;
-        }
-        try {
-            sessionStorage.setItem('floor-view-{{ $floor->id }}', JSON.stringify(state.view));
-            // Рисовали карандашом — после перезагрузки карандаш остаётся включённым для следующей группы.
-            if (state.routeEdit.fromPencil && method === 'PUT') sessionStorage.setItem('floor-pencil-{{ $floor->id }}', '1');
-            if (state.routeEdit.fromEraser) sessionStorage.setItem('floor-eraser-{{ $floor->id }}', '1');
-        } catch (err) {}
-        window.location.reload();
-    };
-    document.getElementById('route-save').addEventListener('click', () => {
-        if (state.routeEdit.points.length < 2) { setHint('Нужно хотя бы две точки трассы.'); return; }
-        routeRequest('PUT', { points: state.routeEdit.points });
-    });
-    document.getElementById('route-draw').addEventListener('click', () => { state.routeEdit.points = []; state.routeEdit.drawing = true; render(); });
-    document.getElementById('route-auto').addEventListener('click', () => {
-        if (confirm('Вернуть трассу, которую ведёт программа? Ваша трасса этой группы удалится.')) routeRequest('DELETE', null);
-    });
-    document.getElementById('route-cancel').addEventListener('click', () => { state.routeEdit = null; render(); });
 
     const removeSelected = () => {
-        if (state.routeEdit) return;
         if (state.selected !== null) {
             state.devices.splice(state.selected, 1); state.selected = null; state.dirty = true; render();
         } else if (state.selectedRoom !== null) {
@@ -860,11 +733,8 @@
     document.getElementById('delete').addEventListener('click', removeSelected);
     document.addEventListener('keydown', (e) => {
         if ((e.key === 'Delete' || e.key === 'Backspace') && e.target === document.body) { e.preventDefault(); removeSelected(); }
-        if (e.key === 'Enter' && state.routeEdit && state.routeEdit.drawing) { state.routeEdit.drawing = false; render(); return; }
         if (e.key === 'Escape') {
             state.failedStroke = null;
-            hideGroupPick();
-            if (state.routeEdit) { state.routeEdit = null; render(); return; }
             state.stroke = null;
             setTool(null); state.selected = null; render();
         }
@@ -881,6 +751,12 @@
         state.devices[state.selected].group = g >= 1 && g <= 99 ? g : null; state.dirty = true; render();
     });
 
+    // Линии по группам — так их хранит сервер: у группы на этаже может быть несколько линий.
+    const linesByGroup = () => {
+        const byGroup = new Map();
+        state.lines.forEach((l) => { if (!byGroup.has(l.group)) byGroup.set(l.group, []); byGroup.get(l.group).push(l.points); });
+        return [...byGroup.entries()].map(([group, lines]) => ({ group, lines }));
+    };
     const save = async () => {
         const button = document.getElementById('save');
         button.disabled = true;
@@ -888,7 +764,7 @@
             const response = await fetch(@json(route('design.floors.layout', $floor)), {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json', 'Accept': 'application/json', 'X-CSRF-TOKEN': @json(csrf_token()) },
-                body: JSON.stringify({ devices: state.devices, rooms: state.rooms }),
+                body: JSON.stringify({ devices: state.devices.map(({ kind, x, y, group, key }) => ({ kind, x, y, group: group || null, key: key || null })), rooms: state.rooms, routes: linesByGroup() }),
             });
             const data = await response.json().catch(() => ({}));
             if (!response.ok) {
@@ -910,10 +786,6 @@
     window.addEventListener('beforeunload', (e) => { if (state.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
     // Если рамка уже есть — сразу приближаем к дому; после сохранения — то же приближение, что было.
-    let pencilAgain = false;
-    try { pencilAgain = sessionStorage.getItem('floor-pencil-{{ $floor->id }}') === '1'; sessionStorage.removeItem('floor-pencil-{{ $floor->id }}'); } catch (e) {}
-    let eraserAgain = false;
-    try { eraserAgain = sessionStorage.getItem('floor-eraser-{{ $floor->id }}') === '1'; sessionStorage.removeItem('floor-eraser-{{ $floor->id }}'); } catch (e) {}
     let restored = null;
     try { restored = JSON.parse(sessionStorage.getItem('floor-view-{{ $floor->id }}') || 'null'); sessionStorage.removeItem('floor-view-{{ $floor->id }}'); } catch (e) {}
     if (restored && restored.w > 0) {
@@ -923,16 +795,6 @@
         state.view = { x: savedFrame.x - m, y: savedFrame.y - m, w: savedFrame.w + 2 * m, h: savedFrame.h + 2 * m };
     }
     applyView();
-    if (eraserAgain) {
-        setTool('eraser');
-        render();
-        setHint('Стёрто — вернулась трасса программы. Ластик включён. Выключить — Esc или «Ластик».');
-    }
-    if (pencilAgain) {
-        setTool('pencil');
-        render();
-        setHint('Трасса сохранена (на плане — с пометкой ✎). Карандаш включён — рисуйте следующую группу. Выключить — Esc или «Править трассы».');
-    }
 })();
 </script>
 @endpush

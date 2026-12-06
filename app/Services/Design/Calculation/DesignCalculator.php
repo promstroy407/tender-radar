@@ -94,7 +94,7 @@ class DesignCalculator
      */
     private const array DROP_M = [
         'socket' => 2.0, 'socket_ip44' => 2.0, 'power_outlet' => 2.0, 'stove' => 2.0,
-        'switch' => 1.5, 'lamp' => 0.5, 'lamp_outdoor' => 1.0,
+        'switch' => 1.5, 'switch_2' => 1.5, 'lamp' => 0.5, 'lamp_outdoor' => 1.0,
     ];
 
     public function calculate(DesignProject $project): ProjectCalculation
@@ -208,9 +208,11 @@ class DesignCalculator
     private function powerDevices(DesignFloor $floor): array
     {
         // По порядку расстановки: от него зависят номера автоматических групп.
+        // Распаечная коробка — не потребитель: в группе она только если стоит на её трассе (номер группы есть).
         return array_values($floor->devices->sortBy('id')->filter(
             fn (DesignDevice $device): bool => ! in_array($device->kind, [DeviceKind::Panel, DeviceKind::Riser], true)
-                && ! $device->kind->isLowCurrent(),
+                && ! $device->kind->isLowCurrent()
+                && ($device->kind !== DeviceKind::JunctionBox || $device->group_no !== null),
         )->all());
     }
 
@@ -233,7 +235,7 @@ class DesignCalculator
                     $buckets[$key] ??= ['number' => $device->group_no, 'title' => '', 'auto' => false, 'items' => []];
                 } else {
                     [$key, $title] = match ($device->kind) {
-                        DeviceKind::Lamp, DeviceKind::Switch => $this->lightBucket($floor, $device),
+                        DeviceKind::Lamp, DeviceKind::Switch, DeviceKind::Switch2 => $this->lightBucket($floor, $device),
                         DeviceKind::LampOutdoor => ['outdoor', 'Наружное освещение'],
                         DeviceKind::Socket, DeviceKind::SocketIp44 => $this->socketBucket($floor, $device),
                         DeviceKind::Stove => ['dev-'.$device->id, 'Электроплита'],
@@ -406,7 +408,7 @@ class DesignCalculator
         }
 
         $lights = ($byKind['lamp'] ?? 0) + ($byKind['lamp_outdoor'] ?? 0);
-        $switches = $byKind['switch'] ?? 0;
+        $switches = ($byKind['switch'] ?? 0) + ($byKind['switch_2'] ?? 0);
         $sockets = ($byKind['socket'] ?? 0) + ($byKind['socket_ip44'] ?? 0);
         $outlets = $byKind['power_outlet'] ?? 0;
         $stoves = $byKind['stove'] ?? 0;
@@ -496,11 +498,12 @@ class DesignCalculator
      * по ближайшей, под прямыми углами, с запасом; плюс опуски, хвост в щите и стояки.
      *
      * Если трассу группы на этаже провели вручную — длина по ней (запас 5 %), иначе — сама.
-     * Трасса возвращается ломаной с углами: её рисуют редактор, страница проекта и листы.
+     * Трасса возвращается линиями (ломаные с углами; нарисованных может быть несколько —
+     * ветки): их рисуют редактор, страница проекта и листы.
      *
      * @param  list<array{0: DesignFloor, 1: DesignDevice}>  $items
      * @param  list<DesignFloor>  $floors
-     * @return array{0: float, 1: list<string>, 2: array<int, list<array{0: int, 1: int}>>, 3: list<int>}
+     * @return array{0: float, 1: list<string>, 2: array<int, list<list<array{0: int, 1: int}>>>, 3: list<int>}
      */
     private function length(int $number, array $items, DesignDevice $panel, DesignFloor $panelFloor, array $floors): array
     {
@@ -537,11 +540,14 @@ class DesignCalculator
             }
 
             $manual = $floor->routes->first(fn (DesignRoute $route): bool => $route->group_no === $number);
-            if ($manual !== null && count($manual->points) >= 2) {
-                $points = array_map(fn (array $p): array => [(int) $p[0], (int) $p[1]], $manual->points);
-                $routes[$floor->id] = $points;
+            $lines = $manual === null ? [] : $manual->polylines();
+            if ($lines !== []) {
+                // Нарисованные линии группы (могут ветвиться): длина — сумма всех линий.
+                $routes[$floor->id] = $lines;
                 $manualFloors[] = $floor->id;
-                $total += $this->polylineLength($points) * $mm / 1000 * self::MANUAL_ROUTE_MARGIN;
+                foreach ($lines as $line) {
+                    $total += $this->polylineLength($line) * $mm / 1000 * self::MANUAL_ROUTE_MARGIN;
+                }
 
                 continue;
             }
@@ -559,7 +565,7 @@ class DesignCalculator
                 $points[] = $next;
                 $point = $next;
             }
-            $routes[$floor->id] = $points;
+            $routes[$floor->id] = [$points];
             $total += $route * $mm / 1000 * self::ROUTE_MARGIN;
         }
 
@@ -729,11 +735,14 @@ class DesignCalculator
 
         $sockets = $count(DeviceKind::Socket, DeviceKind::SocketIp44);
         $switches = $count(DeviceKind::Switch);
+        $switches2 = $count(DeviceKind::Switch2);
         $lan = $project->low_current ? $count(DeviceKind::Lan) : 0;
         $candidates = [
-            ['Установка подрозетника', 'шт', $sockets + $switches + $lan, ''],
+            ['Установка подрозетника', 'шт', $sockets + $switches + $switches2 + $lan, ''],
             ['Установка розетки с заземлением', 'шт', $sockets, ''],
             ['Установка выключателя одноклавишного', 'шт', $switches, ''],
+            ['Установка выключателя двухклавишного', 'шт', $switches2, ''],
+            ['Установка распаечной коробки с расключением', 'шт', $count(DeviceKind::JunctionBox), ''],
             ['Установка потолочного светильника', 'шт', $count(DeviceKind::Lamp), ''],
             ['Установка настенного светильника наружного IP65', 'шт', $count(DeviceKind::LampOutdoor), ''],
             ['Подключение котла, бойлера или насоса через клеммную коробку', 'шт', $count(DeviceKind::PowerOutlet), ''],
@@ -804,11 +813,14 @@ class DesignCalculator
         $sockets = $count(DeviceKind::Socket);
         $socketsIp44 = $count(DeviceKind::SocketIp44);
         $switches = $count(DeviceKind::Switch);
+        $switches2 = $count(DeviceKind::Switch2);
         $lan = $project->low_current ? $count(DeviceKind::Lan) : 0;
         $add('socket', 'Розетка с заземлением скрытой установки', 'шт', $sockets * 1000);
         $add('socket-ip44', 'Розетка с заземлением и крышкой IP44', 'шт', $socketsIp44 * 1000);
         $add('switch-1', 'Выключатель одноклавишный скрытой установки', 'шт', $switches * 1000);
-        $add('box-socket', 'Подрозетник 68 мм', 'шт', ($sockets + $socketsIp44 + $switches + $lan) * 1000);
+        $add('switch-2', 'Выключатель двухклавишный скрытой установки', 'шт', $switches2 * 1000);
+        $add('box-junction', 'Коробка распаечная с клеммами', 'шт', $count(DeviceKind::JunctionBox) * 1000);
+        $add('box-socket', 'Подрозетник 68 мм', 'шт', ($sockets + $socketsIp44 + $switches + $switches2 + $lan) * 1000);
         $add('box-terminal', 'Коробка с клеммами для подключения котла, бойлера, насоса', 'шт', $count(DeviceKind::PowerOutlet) * 1000);
         if ($project->mounting !== MountingMethod::Repair) {
             $add('cable-clip', 'Дюбель-хомут для круглого кабеля 5–10 мм', 'шт', (int) ceil($groupMetres / self::CLIP_STEP_M) * 1000);

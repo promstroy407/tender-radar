@@ -25,13 +25,13 @@ enum PlanSheetKind: string
         };
     }
 
-    /** Щит и стояк — на обоих листах: от них идут трассы. */
+    /** Щит, стояк и распаечные коробки — на обоих листах: от них идут трассы. */
     public function shows(DeviceKind $kind): bool
     {
-        if (in_array($kind, [DeviceKind::Panel, DeviceKind::Riser], true)) {
+        if (in_array($kind, [DeviceKind::Panel, DeviceKind::Riser, DeviceKind::JunctionBox], true)) {
             return true;
         }
-        $light = in_array($kind, [DeviceKind::Lamp, DeviceKind::LampOutdoor, DeviceKind::Switch], true);
+        $light = in_array($kind, [DeviceKind::Lamp, DeviceKind::LampOutdoor, DeviceKind::Switch, DeviceKind::Switch2], true);
 
         return $this === self::Lighting ? $light : ! $light;
     }

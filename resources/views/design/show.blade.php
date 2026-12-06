@@ -39,9 +39,9 @@
                 <svg viewBox="{{ implode(' ', $view) }}" style="width:100%;max-height:420px;border:1px solid var(--line);border-radius:10px;background:#fff;display:block" role="img" aria-label="План: {{ $floor->name }}, устройств {{ $floor->devices->count() }}">
                     <image href="{{ route('design.floors.image', $floor) }}?v={{ $floor->updated_at?->timestamp }}" x="0" y="0" width="{{ $floor->image_width }}" height="{{ $floor->image_height }}"/>
                     @foreach ($calculation->groups as $group)
-                        @if (isset($group->routes[$floor->id]))
-                            <polyline points="{{ $colors->polyline($group->routes[$floor->id]) }}" fill="none" stroke="{{ $colors->route($group) }}" stroke-width="{{ $r / 3 }}" stroke-opacity="0.85"><title>Группа {{ $group->number }}: {{ $group->title }}</title></polyline>
-                        @endif
+                        @foreach ($group->routes[$floor->id] ?? [] as $line)
+                            <polyline points="{{ $colors->polyline($line) }}" fill="none" stroke="{{ $colors->route($group) }}" stroke-width="{{ $r / 3 }}" stroke-opacity="0.85"><title>Группа {{ $group->number }}: {{ $group->title }}</title></polyline>
+                        @endforeach
                     @endforeach
                     @foreach ($floor->devices as $device)
                         <circle cx="{{ $device->x }}" cy="{{ $device->y }}" r="{{ $r }}" fill="#1565c0" fill-opacity="0.85" stroke="#fff" stroke-width="{{ $r / 5 }}"><title>{{ $device->kind->label() }}</title></circle>
