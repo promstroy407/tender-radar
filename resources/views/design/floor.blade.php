@@ -101,6 +101,15 @@
         <div class="work">
             <div class="editor-bar">
                 <p class="hint" id="hint" role="status"></p>
+                <span id="room-edit" hidden style="display:none;gap:6px;align-items:center">
+                    <span>Комната:</span>
+                    <select id="room-edit-kind" aria-label="Тип выбранной комнаты">
+                        @foreach ($roomKinds as $roomKind)
+                            <option value="{{ $roomKind->value }}">{{ $roomKind->label() }}</option>
+                        @endforeach
+                    </select>
+                    <button type="button" class="secondary small" id="room-delete">Удалить комнату</button>
+                </span>
                 <button type="button" class="secondary small" id="zoom-fit">Весь план</button>
                 <button type="button" class="small" id="save" @disabled(! $floor->hasScale())>Сохранить</button>
             </div>
@@ -227,7 +236,7 @@
                     : 'Обведите рамкой нужный план (без соседних чертежей и штампа): зажмите мышку в углу и протяните до противоположного. Двигать план — стрелками на клавиатуре или правой кнопкой мыши.')
                 : state.frame ? 'Рамка есть. Впишите длину и ширину дома ниже и нажмите «Готово». Нарисовать заново — просто протяните мышкой ещё раз.'
                 : 'Шаг 1. Обведите рамкой ТОЛЬКО дом — по наружным стенам нужного плана (не весь лист): зажмите мышку в углу стены и протяните до противоположного угла. Двигать план — стрелками на клавиатуре или правой кнопкой мыши.')
-            : t === 'room' ? 'Комната: сначала выберите тип в списке рядом, потом протяните рамку по стенам. Поменять тип готовой комнаты — Esc, щелчок внутри неё и выбор в списке.'
+            : t === 'room' ? 'Комната: сначала выберите тип в списке рядом, потом протяните рамку по стенам. Поменять готовую комнату — Esc, затем щелчок по её зелёной рамке или названию.'
             : t ? 'Щёлкайте по плану, где стоит «' + kinds[t].label + '». Колесо — приблизить; двигать план — перетащить мышкой, стрелками на клавиатуре или двумя пальцами на тачпаде.'
             : 'Выберите слева, что ставить. Значок можно перетащить; выбранный удаляется клавишей Delete. Устройств: ' + state.devices.length + (state.dirty ? ' · есть несохранённое' : '');
     };
@@ -277,10 +286,21 @@
         roomLayer.replaceChildren();
         [...state.rooms, ...(state.drawingRoom ? [state.drawingRoom] : [])].forEach((r, i) => {
             const selected = i === state.selectedRoom;
-            roomLayer.append(el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: selected ? 'rgba(46,125,50,0.12)' : 'rgba(46,125,50,0.04)', stroke: '#2e7d32', 'stroke-width': (selected ? 2.5 : 1.5) * u, 'stroke-dasharray': (6 * u) + ' ' + (4 * u) }));
-            const label = el('text', { x: r.x + 5 * u, y: r.y + 14 * u, 'font-size': 12 * u, 'font-family': 'sans-serif', fill: '#2e7d32', 'font-weight': 600 });
+            roomLayer.append(el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: selected ? 'rgba(46,125,50,0.12)' : 'rgba(46,125,50,0.04)', stroke: '#2e7d32', 'stroke-width': (selected ? 2.5 : 1.5) * u, 'stroke-dasharray': (6 * u) + ' ' + (4 * u), 'pointer-events': 'none' }));
+            // Рамку и название можно взять мышкой: выбрать комнату, перетащить её (владелец 06.12).
+            const hit = i < state.rooms.length && !state.tool;
+            if (hit) roomLayer.append(el('rect', { x: r.x, y: r.y, width: r.w, height: r.h, fill: 'none', stroke: 'transparent', 'stroke-width': 14 * u, 'pointer-events': 'stroke', 'data-room': i, style: 'cursor:move' }));
+            const label = el('text', { x: r.x + 5 * u, y: r.y + 14 * u, 'font-size': 12 * u, 'font-family': 'sans-serif', fill: '#2e7d32', 'font-weight': 600, 'pointer-events': hit ? 'auto' : 'none', style: hit ? 'cursor:pointer' : '' });
+            if (hit) label.setAttribute('data-room', i);
             label.textContent = roomLabels[r.kind] || r.kind;
             roomLayer.append(label);
+            if (selected && i < state.rooms.length) {
+                // Уголки: тянуть — менять размер.
+                const k = 9 * u;
+                [['nw', r.x, r.y], ['ne', r.x + r.w, r.y], ['sw', r.x, r.y + r.h], ['se', r.x + r.w, r.y + r.h]].forEach(([c, x, y]) => {
+                    roomLayer.append(el('rect', { x: x - k / 2, y: y - k / 2, width: k, height: k, fill: '#fff', stroke: '#2e7d32', 'stroke-width': 2 * u, 'data-room-handle': c, style: 'cursor:' + (c === 'nw' || c === 'se' ? 'nwse-resize' : 'nesw-resize') }));
+                });
+            }
         });
         layer.replaceChildren();
         state.devices.forEach((d, i) => {
@@ -295,8 +315,13 @@
         });
         document.getElementById('delete').disabled = state.selected === null && state.selectedRoom === null;
         setHint();
-        if (state.selectedRoom !== null && !state.tool) {
-            hint.textContent = 'Выбрана комната «' + (roomLabels[state.rooms[state.selectedRoom].kind] || '') + '». Сменить тип — в списке рядом с кнопкой «Комната»; удалить — Delete. Снять выбор — Esc.';
+        const roomEdit = document.getElementById('room-edit');
+        const editing = state.selectedRoom !== null && !state.tool;
+        roomEdit.hidden = !editing;
+        roomEdit.style.display = editing ? 'inline-flex' : 'none';
+        if (editing) {
+            document.getElementById('room-edit-kind').value = state.rooms[state.selectedRoom].kind;
+            hint.textContent = 'Комната выбрана: тип — в списке справа; размер — тяните белые уголки; переместить — тяните за рамку. Снять выбор — Esc.';
         }
     };
     const applyView = () => {
@@ -388,6 +413,19 @@
         const p = point(e);
         const g = e.target.closest('g[data-index]');
         const pan = e.button === 2 || e.button === 1 || space;
+        const handle = e.target.closest('[data-room-handle]');
+        if (!pan && !state.tool && !state.framing && handle && state.selectedRoom !== null) {
+            gesture = { type: 'room-resize', corner: handle.dataset.roomHandle, start: p, orig: { ...state.rooms[state.selectedRoom] } };
+            return;
+        }
+        const roomHit = e.target.closest('[data-room]');
+        if (!pan && !state.tool && !state.framing && roomHit) {
+            state.selectedRoom = Number(roomHit.dataset.room);
+            state.selected = null;
+            gesture = { type: 'room-move', start: p, orig: { ...state.rooms[state.selectedRoom] } };
+            render();
+            return;
+        }
         if (!pan && state.tool === 'eraser') {
             gesture = { type: 'eraser' };
             state.stroke = [[p.x, p.y]];
@@ -438,6 +476,24 @@
             if (Math.hypot(q.x - last[0], q.y - last[1]) > 2 * unit()) { state.stroke.push([q.x, q.y]); render(); }
             return;
         }
+        if (gesture.type === 'room-move' || gesture.type === 'room-resize') {
+            const q = point(e);
+            const dx = Math.round(q.x - gesture.start.x), dy = Math.round(q.y - gesture.start.y);
+            const o = gesture.orig, r = state.rooms[state.selectedRoom];
+            if (gesture.type === 'room-move') {
+                r.x = o.x + dx; r.y = o.y + dy;
+            } else {
+                const c = gesture.corner;
+                const left = c.includes('w') ? Math.min(o.x + dx, o.x + o.w - 20) : o.x;
+                const top = c.includes('n') ? Math.min(o.y + dy, o.y + o.h - 20) : o.y;
+                const right = c.includes('e') ? Math.max(o.x + o.w + dx, o.x + 20) : o.x + o.w;
+                const bottom = c.includes('s') ? Math.max(o.y + o.h + dy, o.y + 20) : o.y + o.h;
+                Object.assign(r, { x: left, y: top, w: right - left, h: bottom - top });
+            }
+            r.x = Math.max(0, Math.min(W - r.w, r.x)); r.y = Math.max(0, Math.min(H - r.h, r.y));
+            gesture.moved = true; state.dirty = true; render();
+            return;
+        }
         if (gesture.type === 'device') {
             Object.assign(state.devices[gesture.index], point(e));
             gesture.moved = true; state.dirty = true; render();
@@ -469,6 +525,7 @@
         svg.classList.remove('panning');
         if (!gesture) return;
         const done = gesture; gesture = null;
+        if (done.type === 'room-move' || done.type === 'room-resize') { render(); return; }
         if (done.type === 'eraser') {
             const stroke = state.stroke || [];
             state.stroke = null;
@@ -719,6 +776,14 @@
         }
     };
     document.getElementById('room-tool').addEventListener('click', () => setTool(state.tool === 'room' ? null : 'room'));
+    document.getElementById('room-edit-kind').addEventListener('change', (e) => {
+        if (state.selectedRoom === null) return;
+        state.rooms[state.selectedRoom].kind = e.target.value; state.dirty = true; render();
+    });
+    document.getElementById('room-delete').addEventListener('click', () => {
+        if (state.selectedRoom === null) return;
+        state.rooms.splice(state.selectedRoom, 1); state.selectedRoom = null; state.dirty = true; render();
+    });
     document.getElementById('room-kind').addEventListener('change', (e) => {
         if (state.selectedRoom === null) return;
         state.rooms[state.selectedRoom].kind = e.target.value; state.dirty = true; render();
