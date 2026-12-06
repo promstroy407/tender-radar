@@ -15,8 +15,8 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $design_floor_id
  * @property int $group_no
- * @property list<array{0: int, 1: int}> $points  первая линия (для старых записей — единственная)
- * @property list<list<array{0: int, 1: int}>>|null $lines  все линии группы на этаже
+ * @property list<array{0: int, 1: int}> $points первая линия (для старых записей — единственная)
+ * @property list<list<array{0: int, 1: int}>>|null $lines все линии группы на этаже
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read DesignFloor $floor

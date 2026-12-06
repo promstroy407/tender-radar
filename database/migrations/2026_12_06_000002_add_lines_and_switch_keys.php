@@ -6,6 +6,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use stdClass;
 
 /**
  * Трассы задают группы (владелец 06.12.2026): у группы на этаже может быть
@@ -21,7 +22,7 @@ return new class extends Migration
             // Линии [[[x, y], …], …] в пикселях плана.
             $table->json('lines')->nullable();
         });
-        DB::table('design_routes')->orderBy('id')->each(function (\stdClass $row): void {
+        DB::table('design_routes')->orderBy('id')->each(function (stdClass $row): void {
             DB::table('design_routes')->where('id', $row->id)->update(['lines' => '['.$row->points.']']);
         });
 

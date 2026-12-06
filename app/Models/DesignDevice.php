@@ -21,7 +21,7 @@ use Illuminate\Support\Carbon;
  * @property int $x
  * @property int $y
  * @property int|null $group_no
- * @property int|null $key_no  клавиша двухклавишного выключателя у светильника: 1 — «а», 2 — «б»
+ * @property int|null $key_no клавиша двухклавишного выключателя у светильника: 1 — «а», 2 — «б»
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read DesignFloor $floor
