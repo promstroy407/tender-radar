@@ -254,9 +254,11 @@
             t.textContent = text;
             routeLayer.append(t);
         };
-        if (!state.dirty && !state.framing) {
+        // Трассы программы видны всегда (владелец 06.12: «пропали трассы»); после правок — бледнее:
+        // программа пересчитает их при сохранении.
+        if (!state.framing) {
             routes.filter((r) => !r.manual && !state.lines.some((l) => l.group === r.group)).forEach((r) => {
-                r.lines.forEach((pts) => routeLayer.append(el('polyline', { points: polyline(pts), fill: 'none', stroke: r.color, 'stroke-width': 2 * u, 'stroke-opacity': 0.55, 'stroke-dasharray': (6 * u) + ' ' + (3 * u), 'stroke-linejoin': 'round' })));
+                r.lines.forEach((pts) => routeLayer.append(el('polyline', { points: polyline(pts), fill: 'none', stroke: r.color, 'stroke-width': 2 * u, 'stroke-opacity': state.dirty ? 0.3 : 0.55, 'stroke-dasharray': (6 * u) + ' ' + (3 * u), 'stroke-linejoin': 'round' })));
                 label(r.lines[0][1] || r.lines[0][0], 'гр.' + r.group, r.color);
             });
         }
