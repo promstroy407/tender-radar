@@ -26,9 +26,10 @@
         /* Палитра: значок в одной колонке, название слева, выбранный инструмент — тёмный (владелец 06.12). */
         .palette button { display:flex; align-items:center; justify-content:flex-start; gap:8px; width:100%; min-height:34px; font-size:13px; line-height:1.2; padding:4px 8px; text-align:left; }
         .palette button .name { flex:1; min-width:0; text-align:left; }
+        .palette button:not([aria-pressed="true"]) { background:#fff; color:var(--ink, #111); }
         .palette button[aria-pressed="true"] { background:var(--ink, #111); border-color:var(--ink, #111); color:#fff; box-shadow:0 0 0 2px rgba(0,0,0,0.15); }
         .palette button[aria-pressed="true"] .mark { background:#ffd54f; color:#111; }
-        .palette .mark { display:inline-flex; flex:none; width:34px; justify-content:center; border-radius:6px; background:#eef1f4; color:var(--ink); font-size:11px; font-weight:700; padding:2px 0; }
+        .palette .mark { display:inline-flex; flex:none; width:34px; justify-content:center; border-radius:6px; background:#ffd54f; color:#111; font-size:11px; font-weight:700; padding:2px 0; }
         .palette label { font-size:12px; }
         .work { display:flex; flex-direction:column; gap:6px; min-height:0; }
         .editor-bar { display:flex; flex:none; gap:6px; align-items:center; flex-wrap:wrap; }
