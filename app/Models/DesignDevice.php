@@ -21,11 +21,12 @@ use Illuminate\Support\Carbon;
  * @property int $x
  * @property int $y
  * @property int|null $group_no
+ * @property int|null $key_no  клавиша двухклавишного выключателя у светильника: 1 — «а», 2 — «б»
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read DesignFloor $floor
  */
-#[Fillable(['design_floor_id', 'kind', 'x', 'y', 'group_no'])]
+#[Fillable(['design_floor_id', 'kind', 'x', 'y', 'group_no', 'key_no'])]
 class DesignDevice extends Model
 {
     /** @use HasFactory<DesignDeviceFactory> */
@@ -41,6 +42,7 @@ class DesignDevice extends Model
             'x' => 'integer',
             'y' => 'integer',
             'group_no' => 'integer',
+            'key_no' => 'integer',
         ];
     }
 

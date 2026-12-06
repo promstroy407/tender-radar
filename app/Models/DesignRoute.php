@@ -15,12 +15,13 @@ use Illuminate\Support\Carbon;
  * @property int $id
  * @property int $design_floor_id
  * @property int $group_no
- * @property list<array{0: int, 1: int}> $points
+ * @property list<array{0: int, 1: int}> $points  первая линия (для старых записей — единственная)
+ * @property list<list<array{0: int, 1: int}>>|null $lines  все линии группы на этаже
  * @property Carbon $created_at
  * @property Carbon $updated_at
  * @property-read DesignFloor $floor
  */
-#[Fillable(['design_floor_id', 'group_no', 'points'])]
+#[Fillable(['design_floor_id', 'group_no', 'points', 'lines'])]
 class DesignRoute extends Model
 {
     /**
@@ -28,7 +29,26 @@ class DesignRoute extends Model
      */
     protected function casts(): array
     {
-        return ['group_no' => 'integer', 'points' => 'array'];
+        return ['group_no' => 'integer', 'points' => 'array', 'lines' => 'array'];
+    }
+
+    /**
+     * Линии трассы: у группы на этаже их может быть несколько (ветки).
+     *
+     * @return list<list<array{0: int, 1: int}>>
+     */
+    public function polylines(): array
+    {
+        $lines = $this->lines ?? [$this->points];
+        $result = [];
+        foreach ($lines as $line) {
+            $points = array_map(fn (array $p): array => [(int) $p[0], (int) $p[1]], $line);
+            if (count($points) >= 2) {
+                $result[] = $points;
+            }
+        }
+
+        return $result;
     }
 
     /**

@@ -156,7 +156,7 @@ class DesignProjectService
      */
     public function saveRoute(DesignFloor $floor, int $group, array $points): void
     {
-        $floor->routes()->updateOrCreate(['group_no' => $group], ['points' => $points]);
+        $floor->routes()->updateOrCreate(['group_no' => $group], ['points' => $points, 'lines' => [$points]]);
     }
 
     /** Вернуть трассу, которую ведёт программа. */
@@ -218,14 +218,22 @@ class DesignProjectService
     }
 
     /**
-     * Заменяет список устройств (и комнат, если прислали) этажа целиком.
+     * Заменяет список устройств (и комнат, и нарисованных трасс, если прислали) этажа целиком.
      *
-     * @param  list<array{kind: DeviceKind, x: int, y: int, group: int|null}>  $devices
+     * @param  list<array{kind: DeviceKind, x: int, y: int, group: int|null, key: int|null}>  $devices
      * @param  list<array{kind: RoomKind, x: int, y: int, w: int, h: int}>|null  $rooms
+     * @param  list<array{group: int, lines: list<list<array{0: int, 1: int}>>}>|null  $routes
      */
-    public function saveLayout(DesignFloor $floor, array $devices, ?array $rooms = null): void
+    public function saveLayout(DesignFloor $floor, array $devices, ?array $rooms = null, ?array $routes = null): void
     {
-        $this->db->transaction(function () use ($floor, $devices, $rooms): void {
+        $this->db->transaction(function () use ($floor, $devices, $rooms, $routes): void {
+            if ($routes !== null) {
+                // Нарисованные трассы заменяют прежние: группы без линий ведёт программа.
+                $floor->routes()->delete();
+                foreach ($routes as $route) {
+                    $floor->routes()->create(['group_no' => $route['group'], 'points' => $route['lines'][0] ?? [], 'lines' => $route['lines']]);
+                }
+            }
             if ($rooms !== null) {
                 $floor->rooms()->delete();
                 foreach ($rooms as $room) {
@@ -242,6 +250,7 @@ class DesignProjectService
                     'x' => $device['x'],
                     'y' => $device['y'],
                     'group_no' => $device['group'],
+                    'key_no' => $device['key'],
                     'created_at' => $now,
                     'updated_at' => $now,
                 ];

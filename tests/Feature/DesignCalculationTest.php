@@ -112,7 +112,7 @@ class DesignCalculationTest extends TestCase
         // Сечение не раздувается: короткие группы — 3×2,5.
         $this->assertSame('ВВГнг(А)-LS 3×2,5', $sockets[2]->cable);
         // Трасса для чертежа: от щита через 5 ближних розеток.
-        $this->assertSame([[0, 0], [50, 0], [100, 0], [150, 0], [200, 0], [250, 0]], $sockets[0]->routes[$floor->id]);
+        $this->assertSame([[0, 0], [50, 0], [100, 0], [150, 0], [200, 0], [250, 0]], $sockets[0]->routes[$floor->id][0]);
     }
 
     public function test_socket_groups_follow_rooms(): void
@@ -296,11 +296,11 @@ class DesignCalculationTest extends TestCase
         $this->actingAs($admin)->get('/design/'.$project->id)->assertOk()
             ->assertSee('<polyline points="0,0 100,0 200,0 100,0 100,100"', false);
         $this->actingAs($admin)->get('/design-floors/'.$floor->id)->assertOk()
-            ->assertSee('Править трассы')
-            ->assertDontSee('Скрыть трассы')
-            ->assertSee('Трасса карандашом')
+            ->assertSee('Трассы карандашом')
             ->assertSee('Ластик')
-            ->assertSee('"points":[[0,0],[100,0],[200,0],[100,0],[100,100]]', false);
+            ->assertSee('Распаечная коробка')
+            ->assertSee('Выключатель двухклавишный')
+            ->assertSee('"lines":[[[0,0],[100,0],[200,0],[100,0],[100,100]]]', false);
     }
 
     public function test_manual_route_replaces_automatic_one(): void
@@ -314,7 +314,7 @@ class DesignCalculationTest extends TestCase
             ->assertOk()->assertJson(['saved' => 3]);
 
         $light = app(DesignCalculator::class)->calculate($project->fresh() ?? $project)->groups[0];
-        $this->assertSame([[0, 0], [0, 300], [200, 300]], $light->routes[$floor->id]);
+        $this->assertSame([[0, 0], [0, 300], [200, 300]], $light->routes[$floor->id][0]);
         $this->assertSame([$floor->id], $light->manualRouteFloors);
         // 1,5 в щите + опуски (2 светильника по 0,5 + выключатель 1,5) + 5 × 1,05.
         $this->assertEqualsWithDelta(9.25, $light->lengthM, 0.06);
@@ -323,6 +323,70 @@ class DesignCalculationTest extends TestCase
         $this->actingAs($admin)->deleteJson('/design-floors/'.$floor->id.'/routes/1')->assertOk();
         $light = app(DesignCalculator::class)->calculate($project->fresh() ?? $project)->groups[0];
         $this->assertSame([], $light->manualRouteFloors);
+    }
+
+    public function test_drawn_lines_set_groups_branch_and_are_saved_with_layout(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $project = $this->houseWithLayout();
+        $floor = $project->floors()->firstOrFail();
+
+        // Владелец нарисовал группу 7: от щита к коробке (300 px), от коробки ветка к двум розеткам
+        // (100 px), и двухклавишный выключатель со светильником на клавише «б».
+        $this->actingAs($admin)->putJson('/design-floors/'.$floor->id.'/layout', [
+            'devices' => [
+                ['kind' => 'panel', 'x' => 0, 'y' => 0, 'group' => null],
+                ['kind' => 'junction_box', 'x' => 0, 'y' => 300, 'group' => 7],
+                ['kind' => 'socket', 'x' => 0, 'y' => 400, 'group' => 7],
+                ['kind' => 'socket', 'x' => 100, 'y' => 300, 'group' => 7],
+                ['kind' => 'switch_2', 'x' => 200, 'y' => 0, 'group' => 8],
+                ['kind' => 'lamp', 'x' => 200, 'y' => 100, 'group' => 8, 'key' => 2],
+                ['kind' => 'junction_box', 'x' => 500, 'y' => 500, 'group' => null],
+            ],
+            'routes' => [
+                ['group' => 7, 'lines' => [[[0, 0], [0, 300]], [[0, 300], [0, 400]], [[0, 300], [100, 300]]]],
+                ['group' => 8, 'lines' => [[[0, 0], [200, 0], [200, 100]]]],
+            ],
+        ])->assertOk();
+
+        $calculation = app(DesignCalculator::class)->calculate($project->fresh() ?? $project);
+        $numbers = array_map(fn (GroupResult $g): int => $g->number, $calculation->groups);
+        // Только две группы: коробка без группы — не потребитель.
+        $this->assertSame([7, 8], $numbers);
+        $sockets = $calculation->groups[0];
+        $this->assertCount(3, $sockets->routes[$floor->id]);
+        // 1,5 в щите + опуски 2 розеток по 2 м + (300 + 100 + 100) px × 10 мм × 1,05.
+        $this->assertEqualsWithDelta(10.75, $sockets->lengthM, 0.06);
+        $this->assertSame(GroupKind::Sockets, $sockets->kind);
+        $this->assertSame(GroupKind::Light, $calculation->groups[1]->kind);
+        $this->assertSame(2, $floor->devices()->where('kind', 'lamp')->sole()->key_no);
+
+        $works = array_map(fn (WorkLine $w): string => $w->name, $calculation->works);
+        $this->assertContains('Установка распаечной коробки с расключением', $works);
+        $this->assertContains('Установка выключателя двухклавишного', $works);
+
+        // Прислали без routes — нарисованные линии остаются; с пустым списком — стираются.
+        $this->actingAs($admin)->putJson('/design-floors/'.$floor->id.'/layout', ['devices' => [['kind' => 'panel', 'x' => 0, 'y' => 0]]])->assertOk();
+        $this->assertSame(2, $floor->routes()->count());
+        $this->actingAs($admin)->putJson('/design-floors/'.$floor->id.'/layout', ['devices' => [['kind' => 'panel', 'x' => 0, 'y' => 0]], 'routes' => []])->assertOk();
+        $this->assertSame(0, $floor->routes()->count());
+    }
+
+    public function test_drawn_lines_are_validated(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $project = $this->houseWithLayout();
+        $floor = $project->floors()->firstOrFail();
+
+        $this->actingAs($admin)->putJson('/design-floors/'.$floor->id.'/layout', [
+            'devices' => [['kind' => 'lamp', 'x' => 0, 'y' => 0, 'key' => 3]],
+            'routes' => [
+                ['group' => 0, 'lines' => [[[0, 0]]]],
+                ['group' => 5, 'lines' => [[[0, 0], [-1, 99999]]]],
+            ],
+        ])->assertUnprocessable()->assertJsonValidationErrors([
+            'devices.0.key', 'routes.0.group', 'routes.0.lines.0', 'routes.1.lines.0.1.0', 'routes.1.lines.0.1.1',
+        ]);
     }
 
     public function test_manual_route_is_validated_and_admin_only(): void

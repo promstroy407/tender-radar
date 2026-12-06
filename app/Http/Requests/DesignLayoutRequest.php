@@ -11,7 +11,7 @@ use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
 /**
- * Сохранение редактора этажа: весь список устройств и комнат (заменяет прежний).
+ * Сохранение редактора этажа: весь список устройств, комнат и нарисованных трасс (заменяет прежний).
  */
 class DesignLayoutRequest extends FormRequest
 {
@@ -19,6 +19,11 @@ class DesignLayoutRequest extends FormRequest
     public const MAX_DEVICES = 2000;
 
     public const MAX_ROOMS = 100;
+
+    /** Линий в одной группе и точек в линии — с запасом, защита от мусора. */
+    public const MAX_LINES = 50;
+
+    public const MAX_POINTS = 500;
 
     public function authorize(): bool
     {
@@ -40,6 +45,14 @@ class DesignLayoutRequest extends FormRequest
             'devices.*.x' => ['required', 'integer', 'min:0', 'max:'.$floor->image_width],
             'devices.*.y' => ['required', 'integer', 'min:0', 'max:'.$floor->image_height],
             'devices.*.group' => ['nullable', 'integer', 'min:1', 'max:99'],
+            'devices.*.key' => ['nullable', 'integer', 'in:1,2'],
+            'routes' => ['sometimes', 'array', 'max:99'],
+            'routes.*.group' => ['required', 'integer', 'min:1', 'max:99', 'distinct'],
+            'routes.*.lines' => ['required', 'array', 'min:1', 'max:'.self::MAX_LINES],
+            'routes.*.lines.*' => ['required', 'array', 'min:2', 'max:'.self::MAX_POINTS],
+            'routes.*.lines.*.*' => ['required', 'array', 'size:2'],
+            'routes.*.lines.*.*.0' => ['required', 'integer', 'min:0', 'max:'.$floor->image_width],
+            'routes.*.lines.*.*.1' => ['required', 'integer', 'min:0', 'max:'.$floor->image_height],
             'rooms' => ['sometimes', 'array', 'max:'.self::MAX_ROOMS],
             'rooms.*.kind' => ['required', Rule::enum(RoomKind::class)],
             'rooms.*.x' => ['required', 'integer', 'min:0', 'max:'.$floor->image_width],
@@ -68,20 +81,22 @@ class DesignLayoutRequest extends FormRequest
     }
 
     /**
-     * @return list<array{kind: DeviceKind, x: int, y: int, group: int|null}>
+     * @return list<array{kind: DeviceKind, x: int, y: int, group: int|null, key: int|null}>
      */
     public function devices(): array
     {
-        /** @var list<array{kind: string, x: int|string, y: int|string, group?: int|string|null}> $rows */
+        /** @var list<array{kind: string, x: int|string, y: int|string, group?: int|string|null, key?: int|string|null}> $rows */
         $rows = $this->validated('devices');
         $devices = [];
         foreach ($rows as $row) {
             $group = $row['group'] ?? null;
+            $key = $row['key'] ?? null;
             $devices[] = [
                 'kind' => DeviceKind::from($row['kind']),
                 'x' => (int) $row['x'],
                 'y' => (int) $row['y'],
                 'group' => $group === null ? null : (int) $group,
+                'key' => $key === null ? null : (int) $key,
             ];
         }
 
@@ -106,5 +121,29 @@ class DesignLayoutRequest extends FormRequest
         }
 
         return $rooms;
+    }
+
+    /**
+     * Нарисованные трассы; не прислали — null, прежние остаются.
+     *
+     * @return list<array{group: int, lines: list<list<array{0: int, 1: int}>>}>|null
+     */
+    public function routes(): ?array
+    {
+        if (! $this->has('routes')) {
+            return null;
+        }
+        /** @var list<array{group: int|string, lines: list<list<array{0: int|string, 1: int|string}>>}> $rows */
+        $rows = $this->validated('routes', []);
+        $routes = [];
+        foreach ($rows as $row) {
+            $lines = [];
+            foreach ($row['lines'] as $line) {
+                $lines[] = array_map(fn (array $p): array => [(int) $p[0], (int) $p[1]], $line);
+            }
+            $routes[] = ['group' => (int) $row['group'], 'lines' => $lines];
+        }
+
+        return $routes;
     }
 }
