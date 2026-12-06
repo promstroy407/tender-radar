@@ -297,7 +297,7 @@ class DesignCalculationTest extends TestCase
             ->assertSee('<polyline points="0,0 100,0 200,0 100,0 100,100"', false);
         $this->actingAs($admin)->get('/design-floors/'.$floor->id)->assertOk()
             ->assertSee('Править трассы')
-            ->assertSee('Скрыть трассы')
+            ->assertDontSee('Скрыть трассы')
             ->assertSee('Трасса карандашом')
             ->assertSee('"points":[[0,0],[100,0],[200,0],[100,0],[100,100]]', false);
     }

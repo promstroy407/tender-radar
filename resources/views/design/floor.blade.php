@@ -99,7 +99,6 @@
                 <button type="button" class="secondary small" id="zoom-in" aria-label="Приблизить">+</button>
                 <button type="button" class="secondary small" id="zoom-fit">Весь план</button>
                 <button type="button" class="secondary small" id="routes-edit">Править трассы</button>
-                <button type="button" class="secondary small" id="routes-toggle" aria-pressed="true">Скрыть трассы</button>
                 <span id="route-tools" style="display:none">
                     <button type="button" class="small" id="route-save">Сохранить трассу</button>
                     <button type="button" class="secondary small" id="route-pencil">Карандашом</button>
@@ -183,7 +182,6 @@
     // Трассы групп по последней сохранённой расстановке (считает сервер); после правок — до сохранения скрыты.
     const routes = @json($routes);
     const routeLayer = document.getElementById('route-layer');
-    let showRoutes = true;
     const fmt = (n) => String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
     // Сколько единиц плана в одном пикселе экрана — значки рисуются постоянного экранного размера.
@@ -241,7 +239,7 @@
         }
         routeLayer.replaceChildren();
         const polyline = (pts) => pts.map((p) => p[0] + ',' + p[1]).join(' ');
-        if (showRoutes && !state.dirty && !state.framing) {
+        if (!state.dirty && !state.framing) {
             routes.forEach((r, i) => {
                 const editing = state.routeEdit && state.routeEdit.group === r.group;
                 if (editing) return;
@@ -333,20 +331,11 @@
     document.getElementById('zoom-in').addEventListener('click', () => { const c = center(); zoomAt(1.4, c.x, c.y); });
     document.getElementById('zoom-out').addEventListener('click', () => { const c = center(); zoomAt(1 / 1.4, c.x, c.y); });
     document.getElementById('zoom-fit').addEventListener('click', fit);
-    const routesToggle = document.getElementById('routes-toggle');
-    const setShowRoutes = (on) => {
-        showRoutes = on;
-        routesToggle.setAttribute('aria-pressed', String(on));
-        routesToggle.textContent = on ? 'Скрыть трассы' : 'Показать трассы';
-        render();
-    };
-    routesToggle.addEventListener('click', () => setShowRoutes(!showRoutes));
     // «Править трассы»: снять выбранный значок (иначе щелчок по линии ставит устройство),
     // показать трассы и подсказать, что делать дальше.
     document.getElementById('routes-edit').addEventListener('click', () => {
         if (state.routeEdit || state.framing) return;
         setTool(null);
-        setShowRoutes(true);
         setHint(state.dirty
             ? 'Сначала нажмите «Сохранить» справа — программа пересчитает группы и покажет трассы.'
             : routes.length === 0
