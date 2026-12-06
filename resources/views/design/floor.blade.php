@@ -53,6 +53,7 @@
 
     <div class="editor">
         <div class="palette" role="toolbar" aria-label="Что ставить">
+            <button type="button" class="secondary" id="pencil-tool" @disabled(! $floor->hasScale())><span class="mark">✏</span>Трасса карандашом</button>
             <button type="button" class="secondary" id="frame-tool" data-frame="1"><span class="mark">▭</span>{{ $floor->hasDrawingScale() ? 'Обрезать лишнее' : ($floor->hasScale() ? 'Рамка и размеры' : 'Обвести дом') }}</button>
             @foreach ($kinds as $kind)
                 <button type="button" class="secondary" data-tool="{{ $kind->value }}" @disabled(! $floor->hasScale())><span class="mark">{{ $kind->mark() }}</span>{{ $kind->label() }}</button>
@@ -100,7 +101,8 @@
                 <button type="button" class="secondary small" id="routes-toggle" aria-pressed="true">Трассы</button>
                 <span id="route-tools" style="display:none">
                     <button type="button" class="small" id="route-save">Сохранить трассу</button>
-                    <button type="button" class="secondary small" id="route-draw">Нарисовать заново</button>
+                    <button type="button" class="secondary small" id="route-pencil">Карандашом</button>
+                    <button type="button" class="secondary small" id="route-draw">По точкам</button>
                     <button type="button" class="secondary small" id="route-auto">Автоматическая</button>
                     <button type="button" class="secondary small" id="route-cancel">Отмена</button>
                 </span>
@@ -202,6 +204,10 @@
     const setHint = (text) => {
         if (text) { hint.textContent = text; return; }
         const t = state.tool;
+        if (t === 'pencil' || (state.routeEdit && state.routeEdit.pencil)) {
+            hint.textContent = 'Нарисуйте трассу пальцем или мышкой, как карандашом: от щита через розетки или светильники группы. Программа сама выровняет линию и поставит её на значки.';
+            return;
+        }
         if (state.routeEdit) {
             hint.textContent = state.routeEdit.drawing
                 ? 'Гр.' + state.routeEdit.group + ': щёлкайте от щита через устройства — линия идёт под прямым углом (Alt — под любым). Закончить — Enter или двойной щелчок.'
@@ -257,6 +263,9 @@
             re.points.forEach((p, i) => {
                 routeLayer.append(el('rect', { x: p[0] - 5 * u, y: p[1] - 5 * u, width: 10 * u, height: 10 * u, fill: '#fff', stroke: '#000', 'stroke-width': 1.5 * u, 'data-handle': i, style: 'cursor:move' }));
             });
+        }
+        if (state.stroke && state.stroke.length > 1) {
+            routeLayer.append(el('polyline', { points: polyline(state.stroke), fill: 'none', stroke: '#f57c00', 'stroke-width': 3 * u, 'stroke-linecap': 'round', 'stroke-linejoin': 'round', 'stroke-opacity': 0.8 }));
         }
         document.getElementById('route-tools').style.display = state.routeEdit ? 'contents' : 'none';
         roomLayer.replaceChildren();
@@ -334,6 +343,7 @@
         state.tool = tool;
         document.querySelectorAll('[data-tool]').forEach((x) => x.setAttribute('aria-pressed', String(x.dataset.tool === state.tool)));
         document.getElementById('room-tool').setAttribute('aria-pressed', String(state.tool === 'room'));
+        document.getElementById('pencil-tool').setAttribute('aria-pressed', String(state.tool === 'pencil'));
         setHint();
     };
     document.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(state.tool === b.dataset.tool ? null : b.dataset.tool)));
@@ -372,6 +382,12 @@
         const p = point(e);
         const g = e.target.closest('g[data-index]');
         const pan = e.button === 2 || e.button === 1 || space;
+        if (!pan && (state.tool === 'pencil' || (state.routeEdit && state.routeEdit.pencil))) {
+            if (state.dirty) { setHint('Сначала сохраните расстановку — трассы считаются по сохранённой.'); return; }
+            gesture = { type: 'pencil' };
+            state.stroke = [[p.x, p.y]];
+            return;
+        }
         if (!pan && state.routeEdit && !state.routeEdit.drawing && e.target.dataset.handle !== undefined) {
             gesture = { type: 'handle', index: Number(e.target.dataset.handle) };
             return;
@@ -421,6 +437,12 @@
             gesture.dist = dist;
             return;
         }
+        if (gesture.type === 'pencil') {
+            const q = point(e);
+            const last = state.stroke[state.stroke.length - 1];
+            if (Math.hypot(q.x - last[0], q.y - last[1]) > 2 * unit()) { state.stroke.push([q.x, q.y]); render(); }
+            return;
+        }
         if (gesture.type === 'handle') {
             const pts = state.routeEdit.points;
             const q = point(e);
@@ -467,6 +489,17 @@
         if (!gesture) return;
         const done = gesture; gesture = null;
         if (done.type === 'handle') return;
+        if (done.type === 'pencil') {
+            const stroke = state.stroke || [];
+            state.stroke = null;
+            const result = cleanStroke(stroke, state.routeEdit ? state.routeEdit.group : null);
+            if (!result) { setHint('Линия не похожа на трассу группы — проведите её через значки группы, начиная от щита.'); render(); return; }
+            state.routeEdit = { group: result.group, points: result.points, drawing: false, pencil: false };
+            setTool(null);
+            render();
+            setHint('Гр.' + result.group + ': линия выровнена. Поправьте точки, если нужно, и нажмите «Сохранить трассу».');
+            return;
+        }
         if (done.type === 'pan' && !done.moved && state.routeEdit && state.routeEdit.drawing && done.place) {
             const pts = state.routeEdit.points;
             let q = [done.place.x, done.place.y];
@@ -556,6 +589,85 @@
             render();
         }
     });
+    // Карандаш: рисунок от руки → ровная трасса. Группа — та, через чьи значки прошла линия;
+    // точки рядом со значками встают на значки, остальное упрощается и выпрямляется под прямым углом.
+    const simplify = (pts, eps, keep) => {
+        if (pts.length < 3) return pts.slice();
+        const out = [pts[0]];
+        const rec = (a, b) => {
+            let idx = -1, max = 0;
+            for (let i = a + 1; i < b; i++) {
+                const [x1, y1] = pts[a], [x2, y2] = pts[b], [x, y] = pts[i];
+                const len = Math.hypot(x2 - x1, y2 - y1) || 1;
+                const d = keep.has(i) ? Infinity : Math.abs((y2 - y1) * x - (x2 - x1) * y + x2 * y1 - y2 * x1) / len;
+                if (d > max) { max = d; idx = i; }
+            }
+            if (idx !== -1 && max > eps) { rec(a, idx); rec(idx, b); } else { out.push(pts[b]); }
+        };
+        rec(0, pts.length - 1);
+        return out;
+    };
+    const cleanStroke = (raw, forcedGroup) => {
+        if (raw.length < 2) return null;
+        const u = unit();
+        const near = 20 * u;
+        const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+        const closest = (pt) => raw.reduce((best, r, i) => (dist(r, pt) < best.d ? { i, d: dist(r, pt) } : best), { i: 0, d: Infinity });
+        // Чья трасса: больше всего её точек рядом с линией.
+        let route = null, bestHits = 0;
+        routes.forEach((r) => {
+            if (forcedGroup !== null && r.group !== forcedGroup) return;
+            const hits = r.points.filter((pt) => closest(pt).d < near).length;
+            if (hits > bestHits || (forcedGroup !== null && route === null)) { bestHits = hits; route = r; }
+        });
+        if (!route || (forcedGroup === null && bestHits < 2)) return null;
+        // Значки группы — устройства, стоящие в её трассе.
+        const devices = state.devices.filter((d) => route.points.some((pt) => pt[0] === d.x && pt[1] === d.y)).map((d) => [d.x, d.y]);
+        const pts = raw.map((r) => [r[0], r[1]]);
+        const keep = new Set([0, pts.length - 1]);
+        devices.forEach((d) => {
+            const c = closest(d);
+            if (c.d < near) { pts[c.i] = d; keep.add(c.i); }
+        });
+        // Начало — всегда у щита (стояка) этой группы.
+        const start = route.points[0];
+        let keepAll = keep;
+        if (dist(pts[0], start) < near * 1.5) {
+            pts[0] = start;
+        } else {
+            pts.unshift(start);
+            keepAll = new Set([0, ...[...keep].map((i) => i + 1)]);
+        }
+        const simple = simplify(pts, 10 * u, keepAll);
+        // Под прямым углом: каждый отрезок — по горизонтали или вертикали; к значку — уголком.
+        const out = [simple[0]];
+        const isDevice = (pt) => devices.some((d) => d[0] === pt[0] && d[1] === pt[1]) || (pt[0] === start[0] && pt[1] === start[1]);
+        for (let i = 1; i < simple.length; i++) {
+            const last = out[out.length - 1], p = simple[i];
+            if (isDevice(p)) {
+                if (last[0] !== p[0] && last[1] !== p[1]) out.push(Math.abs(p[0] - last[0]) >= Math.abs(p[1] - last[1]) ? [p[0], last[1]] : [last[0], p[1]]);
+                out.push([p[0], p[1]]);
+            } else {
+                out.push(Math.abs(p[0] - last[0]) >= Math.abs(p[1] - last[1]) ? [p[0], last[1]] : [last[0], p[1]]);
+            }
+        }
+        // Убрать повторы и точки посреди прямой.
+        const clean = [];
+        out.forEach((p) => {
+            const a = clean[clean.length - 2], b = clean[clean.length - 1];
+            if (b && b[0] === p[0] && b[1] === p[1]) return;
+            if (a && b && !isDevice(b) && ((a[0] === b[0] && b[0] === p[0]) || (a[1] === b[1] && b[1] === p[1]))) clean.pop();
+            clean.push(p);
+        });
+        return clean.length >= 2 ? { group: route.group, points: clean } : null;
+    };
+    document.getElementById('pencil-tool').addEventListener('click', () => {
+        state.routeEdit = null;
+        setTool(state.tool === 'pencil' ? null : 'pencil');
+        render();
+    });
+    document.getElementById('route-pencil').addEventListener('click', () => { state.routeEdit.pencil = true; state.routeEdit.points = []; render(); });
+
     const routeRequest = async (method, body) => {
         const group = state.routeEdit.group;
         const response = await fetch(@json(url('/design-floors/'.$floor->id.'/routes')) + '/' + group, {
@@ -600,6 +712,7 @@
         if (e.key === 'Enter' && state.routeEdit && state.routeEdit.drawing) { state.routeEdit.drawing = false; render(); return; }
         if (e.key === 'Escape') {
             if (state.routeEdit) { state.routeEdit = null; render(); return; }
+            state.stroke = null;
             setTool(null); state.selected = null; render();
         }
         const arrows = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
