@@ -613,14 +613,28 @@
         const near = 20 * u;
         const dist = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
         const closest = (pt) => raw.reduce((best, r, i) => (dist(r, pt) < best.d ? { i, d: dist(r, pt) } : best), { i: 0, d: Infinity });
-        // Чья трасса: больше всего её точек рядом с линией.
-        let route = null, bestHits = 0;
+        // Чья трасса: та, на которую рисунок похож больше всего — среднее расстояние от точек
+        // рисунка до её линии наименьшее (трассы разных групп часто идут рядом от одного щита).
+        const toSegment = (q, a, b) => {
+            const len2 = (b[0] - a[0]) ** 2 + (b[1] - a[1]) ** 2 || 1;
+            const t = Math.max(0, Math.min(1, ((q[0] - a[0]) * (b[0] - a[0]) + (q[1] - a[1]) * (b[1] - a[1])) / len2));
+            return Math.hypot(q[0] - (a[0] + t * (b[0] - a[0])), q[1] - (a[1] + t * (b[1] - a[1])));
+        };
+        const toRoute = (q, r) => {
+            let best = Infinity;
+            for (let i = 1; i < r.points.length; i++) best = Math.min(best, toSegment(q, r.points[i - 1], r.points[i]));
+            return r.points.length === 1 ? dist(q, r.points[0]) : best;
+        };
+        let route = null, bestScore = Infinity;
         routes.forEach((r) => {
             if (forcedGroup !== null && r.group !== forcedGroup) return;
-            const hits = r.points.filter((pt) => closest(pt).d < near).length;
-            if (hits > bestHits || (forcedGroup !== null && route === null)) { bestHits = hits; route = r; }
+            // Похожесть в обе стороны: рисунок близко к трассе и трасса (её значки) близко к рисунку.
+            const there = raw.reduce((sum, q) => sum + toRoute(q, r), 0) / raw.length;
+            const back = r.points.reduce((sum, q) => sum + closest(q).d, 0) / r.points.length;
+            const score = there + back;
+            if (score < bestScore) { bestScore = score; route = r; }
         });
-        if (!route || (forcedGroup === null && bestHits < 2)) return null;
+        if (!route || (forcedGroup === null && bestScore > near * 4)) return null;
         // Значки группы — устройства, стоящие в её трассе.
         const devices = state.devices.filter((d) => route.points.some((pt) => pt[0] === d.x && pt[1] === d.y)).map((d) => [d.x, d.y]);
         const pts = raw.map((r) => [r[0], r[1]]);
