@@ -386,7 +386,8 @@
         document.getElementById('room-tool').setAttribute('aria-pressed', String(state.tool === 'room'));
         document.getElementById('pencil-tool').setAttribute('aria-pressed', String(state.tool === 'pencil'));
         document.getElementById('eraser-tool').setAttribute('aria-pressed', String(state.tool === 'eraser'));
-        setHint();
+        // Любой инструмент закрывает правку комнаты (панель «Комната: …» сверху) — владелец 06.12.
+        render();
     };
     document.querySelectorAll('[data-tool]').forEach((b) => b.addEventListener('click', () => setTool(state.tool === b.dataset.tool ? null : b.dataset.tool)));
 
