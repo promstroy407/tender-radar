@@ -819,7 +819,7 @@ class DesignCalculator
         $add('socket-ip44', 'Розетка с заземлением и крышкой IP44', 'шт', $socketsIp44 * 1000);
         $add('switch-1', 'Выключатель одноклавишный скрытой установки', 'шт', $switches * 1000);
         $add('switch-2', 'Выключатель двухклавишный скрытой установки', 'шт', $switches2 * 1000);
-        $add('box-junction', 'Коробка распаечная с клеммами', 'шт', $count(DeviceKind::JunctionBox) * 1000);
+        $add('box-junction', 'Коробка распаечная', 'шт', $count(DeviceKind::JunctionBox) * 1000);
         $add('box-socket', 'Подрозетник 68 мм', 'шт', ($sockets + $socketsIp44 + $switches + $switches2 + $lan) * 1000);
         $add('box-terminal', 'Коробка с клеммами для подключения котла, бойлера, насоса', 'шт', $count(DeviceKind::PowerOutlet) * 1000);
         if ($project->mounting !== MountingMethod::Repair) {
