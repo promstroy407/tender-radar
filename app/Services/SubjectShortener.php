@@ -47,10 +47,10 @@ class SubjectShortener
         if (mb_strlen($text) > self::MAX) {
             $cut = mb_substr($text, 0, self::MAX);
             $space = mb_strrpos($cut, ' ');
-            $cut = rtrim($space !== false && $space > self::MAX / 2 ? mb_substr($cut, 0, $space) : $cut, " ,.;:-—(«");
+            $cut = rtrim($space !== false && $space > self::MAX / 2 ? mb_substr($cut, 0, $space) : $cut, ' ,.;:-—(«');
             // Не обрывать на союзе или предлоге: «…системы оповещения и…».
             $cut = preg_replace('/(?:\s+(?:и|или|а|в|во|на|по|для|с|со|к|о|об|от|из|при|за|под|над))+$/iu', '', $cut) ?? $cut;
-            $text = rtrim($cut, " ,.;:-—(«").'…';
+            $text = rtrim($cut, ' ,.;:-—(«').'…';
         }
 
         return $this->closeQuotes($text === '' ? trim($subject) : $text);
