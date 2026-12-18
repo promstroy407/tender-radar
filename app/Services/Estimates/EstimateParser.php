@@ -37,8 +37,11 @@ class EstimateParser
             $path = $this->storage->disk('local')->path($file->path);
             $tables = $this->reader->read($path, $file->extension());
 
+            // Листы без шапки в книге, где шапка есть, — служебные данные сметной программы
+            // (Smeta.RU хранит там ту же смету ещё раз): их строки не считаем.
+            $withHeader = array_values(array_filter($tables, fn (array $rows): bool => $this->extractor->hasHeader($rows)));
             $lines = [];
-            foreach ($tables as $rows) {
+            foreach ($withHeader !== [] ? $withHeader : $tables as $rows) {
                 array_push($lines, ...$this->extractor->extract($rows));
             }
 
