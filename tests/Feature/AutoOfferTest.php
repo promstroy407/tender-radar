@@ -16,6 +16,7 @@ use App\Models\PriceItem;
 use App\Models\Region;
 use App\Models\User;
 use App\Services\AutoOfferSelector;
+use App\Services\Estimates\EstimateCalculator;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Carbon;
 use Tests\TestCase;
@@ -68,6 +69,10 @@ class AutoOfferTest extends TestCase
         Offer::factory()->create(['deal_id' => Deal::factory()->tender()->create(['contract_id' => $old->id])->id, 'sent_at' => '2026-12-08']);
         $this->withProject(Contract::factory()->create($fresh + ['subject' => 'Писали недавно', 'company_id' => $written->id]));
 
+        // Мимо: просчёт неправдоподобный — 2 наши позиции; работы дороже всего контракта.
+        $this->withProject(Contract::factory()->create($fresh + ['subject' => 'Две позиции', 'amount_kopecks' => 600_000_000]), lines: 2);
+        $this->withProject(Contract::factory()->create($fresh + ['subject' => 'Работы дороже контракта', 'amount_kopecks' => 150_000_000]), quantityMilli: 4_000_000);
+
         // Два контракта одного победителя — одно письмо, по большему.
         $this->withProject(Contract::factory()->create($fresh + ['subject' => 'Тот же победитель, меньше', 'company_id' => $big->company_id, 'amount_kopecks' => 150_000_000]));
 
@@ -77,6 +82,24 @@ class AutoOfferTest extends TestCase
         $this->assertSame(['Крупный генподряд', 'Профильный'], $candidates->pluck('subject')->all());
         $this->assertSame(['Крупный генподряд'], $this->app->make(AutoOfferSelector::class)->candidates(Carbon::now(), 1)->pluck('subject')->all());
         $this->assertSame([$big->id, $profile->id], $candidates->pluck('id')->all());
+    }
+
+    public function test_impossible_quantity_is_not_counted_but_listed_for_check(): void
+    {
+        // «60 265 130 м» кабеля — склеились цифры соседних колонок (сметы ДТСЗН, 18.12.2026).
+        $contract = Contract::factory()->create(['amount_kopecks' => 3_000_000_000]);
+        $estimate = Estimate::factory()->create(['contract_id' => $contract->id]);
+        $file = EstimateFile::factory()->create(['estimate_id' => $estimate->id]);
+        $cable = PriceItem::factory()->create(['unit' => 'м', 'gesn_code' => null, 'work_price_kopecks' => 50_000, 'work_price_is_market' => false]);
+        EstimateLine::factory()->create(['estimate_file_id' => $file->id, 'estimate_id' => $estimate->id, 'name' => 'Кабель ВВГнг(A)-FRLS 4х6', 'unit' => 'м', 'quantity_milli' => 60_265_130_000, 'price_item_id' => $cable->id]);
+        EstimateLine::factory()->create(['estimate_file_id' => $file->id, 'estimate_id' => $estimate->id, 'position' => 2, 'name' => 'Кабель ВВГнг(A)-LS 3х2,5', 'unit' => 'м', 'quantity_milli' => 60_000, 'price_item_id' => $cable->id]);
+
+        $summary = $this->app->make(EstimateCalculator::class)->summarize($estimate, $estimate->lines()->with('priceItem')->get());
+
+        $this->assertSame(1, $summary->linesSuspicious);
+        $this->assertSame(1, $summary->linesPriced);
+        $this->assertSame(3_000_000, $summary->priceListKopecks);
+        $this->assertSame(['Кабель ВВГнг(A)-FRLS 4х6 — проверить количество'], array_column($summary->unpriced, 'name'));
     }
 
     public function test_preview_page_lists_candidates_and_sends_nothing(): void
@@ -100,16 +123,26 @@ class AutoOfferTest extends TestCase
         $this->actingAs(User::factory()->create())->get('/auto-offers')->assertForbidden();
     }
 
-    /** Документация загружена в смету, и в ней нашлась наша работа из прайса. */
-    private function withProject(Contract $contract, bool $matched = true): Contract
+    /**
+     * Документация загружена в смету, и в ней нашлись наши работы из прайса:
+     * $lines строк по 10 шт × 760 ₽ = 7 600 ₽ каждая.
+     */
+    private function withProject(Contract $contract, bool $matched = true, int $lines = 5, int $quantityMilli = 10_000): Contract
     {
         $estimate = Estimate::factory()->create(['contract_id' => $contract->id]);
         $file = EstimateFile::factory()->create(['estimate_id' => $estimate->id]);
-        EstimateLine::factory()->create([
-            'estimate_file_id' => $file->id,
-            'estimate_id' => $estimate->id,
-            'price_item_id' => $matched ? PriceItem::factory()->create(['work_price_kopecks' => 76_000])->id : null,
-        ]);
+        $item = PriceItem::factory()->create(['unit' => 'шт', 'gesn_code' => null, 'work_price_kopecks' => 76_000, 'work_price_is_market' => false]);
+        for ($i = 1; $i <= $lines; $i++) {
+            EstimateLine::factory()->create([
+                'estimate_file_id' => $file->id,
+                'estimate_id' => $estimate->id,
+                'position' => $i,
+                'name' => 'Извещатель пожарный дымовой, строка '.$i,
+                'unit' => 'шт',
+                'quantity_milli' => $quantityMilli,
+                'price_item_id' => $matched ? $item->id : null,
+            ]);
+        }
 
         return $contract;
     }

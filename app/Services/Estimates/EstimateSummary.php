@@ -32,6 +32,7 @@ final readonly class EstimateSummary
         public int $linesUnmatched,
         public int $linesNoPrice,
         public int $linesSkipped,
+        public int $linesSuspicious = 0,
         public array $sections = [],
         public array $topLines = [],
         public array $unpriced = [],

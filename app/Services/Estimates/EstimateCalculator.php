@@ -26,6 +26,7 @@ class EstimateCalculator
     public function __construct(
         private readonly PriceResolver $prices,
         private readonly LineFilter $filter,
+        private readonly QuantitySanity $sanity,
     ) {}
 
     /**
@@ -33,7 +34,7 @@ class EstimateCalculator
      */
     public function summarize(Estimate $estimate, Collection $lines): EstimateSummary
     {
-        $work = $priced = $unmatched = $noPrice = $skipped = 0;
+        $work = $priced = $unmatched = $noPrice = $skipped = $suspicious = 0;
         $bySection = [];
         $top = [];
         $unpriced = [];
@@ -57,6 +58,14 @@ class EstimateCalculator
             // Мусор разбора, прочитанный до появления фильтра, тоже не показываем и не считаем.
             if ($line->match === LineMatch::Skip || ($line->priceItem === null && $this->filter->isJunk($line->name, $line->unit))) {
                 $skipped++;
+
+                continue;
+            }
+
+            // Невозможное количество — ошибка разбора: не считаем, просим проверить.
+            if ($this->sanity->isImpossible($line->quantity_milli, $line->unit)) {
+                $suspicious++;
+                $this->addUnpriced($unpriced, $line, $line->priceItem, ' — проверить количество');
 
                 continue;
             }
@@ -109,6 +118,7 @@ class EstimateCalculator
             linesUnmatched: $unmatched,
             linesNoPrice: $noPrice,
             linesSkipped: $skipped,
+            linesSuspicious: $suspicious,
             sections: $this->sortByKopecks(array_values($bySection)),
             topLines: array_slice($this->sortByKopecks($top), 0, self::TOP_LINES),
             unpriced: array_values($unpriced),
@@ -121,10 +131,10 @@ class EstimateCalculator
      *
      * @param  array<string, array{name: string, quantity_milli: int, unit: string|null, price_item: PriceItem|null}>  $unpriced
      */
-    private function addUnpriced(array &$unpriced, EstimateLine $line, ?PriceItem $item): void
+    private function addUnpriced(array &$unpriced, EstimateLine $line, ?PriceItem $item, string $note = ''): void
     {
-        $key = mb_strtolower(trim($line->name)).'|'.mb_strtolower((string) $line->unit);
-        $unpriced[$key] ??= ['name' => $line->name, 'quantity_milli' => 0, 'unit' => $line->unit, 'price_item' => $item];
+        $key = mb_strtolower(trim($line->name)).'|'.mb_strtolower((string) $line->unit).$note;
+        $unpriced[$key] ??= ['name' => $line->name.$note, 'quantity_milli' => 0, 'unit' => $line->unit, 'price_item' => $item];
         $unpriced[$key]['quantity_milli'] += $line->quantity_milli;
     }
 

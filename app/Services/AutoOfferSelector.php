@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Enums\ContractKind;
 use App\Enums\LineMatch;
 use App\Models\Contract;
+use App\Services\Estimates\EstimateCalculator;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -29,6 +30,12 @@ class AutoOfferSelector
     public const FRESH_DAYS = 7;
 
     public const COMPANY_PAUSE_DAYS = 30;
+
+    public const MIN_PRICED_LINES = 5;
+
+    public function __construct(
+        private readonly EstimateCalculator $calculator,
+    ) {}
 
     /**
      * @return Collection<int, Contract>
@@ -54,8 +61,24 @@ class AutoOfferSelector
             ->orderByDesc('id');
 
         // Один победитель — одно письмо за раз, даже если он выиграл несколько контрактов.
-        $contracts = $query->get()->unique('company_id')->values();
+        $contracts = $query->get()
+            ->filter(fn (Contract $contract): bool => $this->plausible($contract))
+            ->unique('company_id')
+            ->values();
 
         return $limit !== null ? $contracts->take($limit)->values() : $contracts;
+    }
+
+    private function plausible(Contract $contract): bool
+    {
+        if ($contract->estimate === null) {
+            return false;
+        }
+
+        $summary = $this->calculator->summarize($contract->estimate, $contract->estimate->lines()->with('priceItem')->get());
+
+        return $summary->linesPriced >= self::MIN_PRICED_LINES
+            && $summary->priceListKopecks > 0
+            && $summary->priceListKopecks <= $contract->amount_kopecks;
     }
 }
