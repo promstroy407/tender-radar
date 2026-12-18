@@ -57,6 +57,8 @@
             <button type="submit">Сохранить шаблон</button>
         </form>
 
+        <a class="button secondary" href="{{ route('auto-offers') }}">Кому письмо ушло бы автоматически (проба)</a>
+
         <section class="card">
             <h2 class="section-title">Что подставляется</h2>
             <div class="tags">

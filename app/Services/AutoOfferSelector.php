@@ -1,0 +1,57 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Services;
+
+use App\Enums\ContractKind;
+use App\Models\Contract;
+use Carbon\CarbonInterface;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Collection;
+
+/**
+ * Кому письмо победителю ушло бы автоматически (решение владельца 18.12.2026:
+ * «нам не нужно количество, нам нужно качество» — отбор строгий).
+ *
+ * Все условия сразу:
+ * - профильный контракт или генподряд с нашими разделами (пожарка тоже — 18.12);
+ * - рабочий регион и сумма не меньше порога региона (как в ленте);
+ * - подписан не раньше FRESH_DAYS дней назад — подрядчика ещё ищут;
+ * - у победителя есть почта;
+ * - по контракту нет сделки и письма (в том числе «не наше»);
+ * - этому победителю не писали последние COMPANY_PAUSE_DAYS дней.
+ * Сначала крупные: при дневном лимите письма уходят по самым большим контрактам.
+ */
+class AutoOfferSelector
+{
+    public const FRESH_DAYS = 7;
+
+    public const COMPANY_PAUSE_DAYS = 30;
+
+    /**
+     * @return Collection<int, Contract>
+     */
+    public function candidates(CarbonInterface $now, ?int $limit = null): Collection
+    {
+        $query = Contract::query()
+            ->with(['company', 'region'])
+            ->whereIn('kind', [ContractKind::Profile, ContractKind::General])
+            ->whereJsonLength('sections', '>', 0)
+            ->whereHas('region', fn (Builder $region): Builder => $region->where('is_enabled', true)
+                ->whereColumn('contracts.amount_kopecks', '>=', 'regions.min_amount_kopecks'))
+            ->where('signed_at', '>=', $now->copy()->startOfDay()->subDays(self::FRESH_DAYS))
+            ->whereHas('company', fn (Builder $company): Builder => $company->whereNotNull('email')->where('email', 'like', '%@%'))
+            ->whereDoesntHave('deal')
+            ->whereDoesntHave('offer')
+            ->whereDoesntHave('company.contracts.offer', fn (Builder $offer): Builder => $offer
+                ->where('sent_at', '>=', $now->copy()->subDays(self::COMPANY_PAUSE_DAYS)))
+            ->orderByDesc('amount_kopecks')
+            ->orderByDesc('id');
+
+        // Один победитель — одно письмо за раз, даже если он выиграл несколько контрактов.
+        $contracts = $query->get()->unique('company_id')->values();
+
+        return $limit !== null ? $contracts->take($limit)->values() : $contracts;
+    }
+}
