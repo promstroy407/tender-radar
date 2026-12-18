@@ -68,7 +68,7 @@ class AutoOfferTest extends TestCase
         // Сначала крупные.
         $this->assertSame(['Крупный генподряд', 'Профильный'], $candidates->pluck('subject')->all());
         $this->assertSame(['Крупный генподряд'], $this->app->make(AutoOfferSelector::class)->candidates(Carbon::now(), 1)->pluck('subject')->all());
-        $this->assertSame($profile->id, $candidates[1]->id);
+        $this->assertSame([$big->id, $profile->id], $candidates->pluck('id')->all());
     }
 
     public function test_preview_page_lists_candidates_and_sends_nothing(): void
@@ -83,7 +83,7 @@ class AutoOfferTest extends TestCase
             ->assertOk()
             ->assertSee('Прошли отбор: 1')
             ->assertSee('УШЛО БЫ СЕГОДНЯ')
-            ->assertSee($contract->company->email)
+            ->assertSee((string) $contract->company->email)
             // Тема — с коротким названием, без адреса.
             ->assertSee('Тема письма: Капитальный ремонт здания школы — электромонтаж');
 
