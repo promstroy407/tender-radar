@@ -52,6 +52,7 @@ class KpTemplateService
         private readonly SettingsService $settings,
         private readonly MoneyFormatter $money,
         private readonly FilesystemFactory $storage,
+        private readonly SubjectShortener $shortener,
     ) {}
 
     public function subject(): string
@@ -81,7 +82,8 @@ class KpTemplateService
     public function render(Contract $contract): RenderedOffer
     {
         $values = [
-            '{объект}' => $contract->subject,
+            // Без адреса, индекса и «лота» — иначе письмо читается как рассылка (владелец 18.12.2026).
+            '{объект}' => $this->shortener->shorten($contract->subject),
             '{регион}' => $contract->region->name,
             '{сумма}' => $this->money->format($contract->amount_kopecks),
             '{разделы}' => $contract->sections
