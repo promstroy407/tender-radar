@@ -13,24 +13,30 @@ use App\Services\PurchaseNoticeService;
 use Illuminate\Support\Carbon;
 
 /**
- * Сбор извещений о закупках 44-ФЗ (подсистема PRIZ) за регион и день: все способы
- * закупки → XML → только увлажнение воздуха → «Закупки» (решение 30.11.2026).
- * Повторный сбор ничего не дублирует: извещение обновляется по номеру закупки,
- * а более старая редакция не затирает свежую.
+ * Сбор извещений о закупках за регион и день: 44-ФЗ (подсистема PRIZ, решение 30.11.2026)
+ * и 223-ФЗ (RI223, решение 18.12.2026), все конкурентные способы → XML → только
+ * увлажнение воздуха → «Закупки». Повторный сбор ничего не дублирует: извещение
+ * обновляется по закону и номеру, а более старая редакция не затирает свежую.
  */
 class NoticeImporter
 {
-    private const SUBSYSTEM = 'PRIZ';
-
     /**
-     * Электронные аукцион, запрос котировок, конкурс и закупка товаров по ч. 12 ст. 93 —
-     * все четыре проверены на нашем токене 30.11.2026 (Москва, 27.11: 7, 4, 1 и 1 архив).
+     * 44-ФЗ: электронные аукцион, запрос котировок, конкурс и закупка товаров по ч. 12 ст. 93 —
+     * проверены на нашем токене 30.11.2026 (Москва, 27.11: 7, 4, 1 и 1 архив).
      */
     public const DOCUMENT_TYPES = ['epNotificationEF2020', 'epNotificationEZK2020', 'epNotificationEOK2020', 'epNotificationEZT2020'];
 
+    /**
+     * 223-ФЗ: общее извещение и процедуры для МСП (аукцион, котировки, предложения, конкурс) —
+     * проверены 18.12.2026 (Москва, 16.12: 6, 2, 3, 1 и 1 архив). Закупка у единственного
+     * поставщика (purchaseNoticeEP) не берётся: в ней не поучаствовать.
+     */
+    public const DOCUMENT_TYPES_223 = ['purchaseNotice', 'purchaseNoticeAESMBO', 'purchaseNoticeZKESMBO', 'purchaseNoticeZPESMBO', 'purchaseNoticeKESMBO'];
+
     public function __construct(
         private readonly EisClient $client,
-        private readonly NoticeXmlParser $parser,
+        private readonly NoticeXmlParser $parser44,
+        private readonly Notice223XmlParser $parser223,
         private readonly HumidificationClassifier $humidification,
         private readonly EisArchiveReader $archives,
     ) {}
@@ -42,30 +48,37 @@ class NoticeImporter
         $archives = $files = $parsed = $matched = $saved = 0;
         $oldest = $date->copy()->startOfDay()->subDays(PurchaseNoticeService::KEEP_DAYS);
 
-        foreach (self::DOCUMENT_TYPES as $type) {
-            $urls = $this->client->docsByOrgRegion($regionCode, self::SUBSYSTEM, $type, $date->toDateString());
-            $archives += count($urls);
+        $sources = [
+            [ProcurementLaw::Fz44, 'PRIZ', self::DOCUMENT_TYPES],
+            [ProcurementLaw::Fz223, 'RI223', self::DOCUMENT_TYPES_223],
+        ];
 
-            foreach ($urls as $url) {
-                foreach ($this->archives->xmlFiles($this->client->downloadWhenReady($url)) as $xml) {
-                    $files++;
-                    $notice = $this->parser->parse($xml);
-                    if ($notice === null) {
-                        continue;
-                    }
-                    $parsed++;
+        foreach ($sources as [$law, $subsystem, $types]) {
+            foreach ($types as $type) {
+                $urls = $this->client->docsByOrgRegion($regionCode, $subsystem, $type, $date->toDateString(), $law === ProcurementLaw::Fz223 ? '223' : '44');
+                $archives += count($urls);
 
-                    if (! $this->humidification->matchesText($notice->subject, $notice->objectNames)) {
-                        continue;
-                    }
-                    // Срок подачи прошёл больше месяца назад — такие и так удаляются каждую ночь.
-                    if (($notice->submissionEndsAt ?? $notice->publishedAt)->lt($oldest)) {
-                        continue;
-                    }
-                    $matched++;
+                foreach ($urls as $url) {
+                    foreach ($this->archives->xmlFiles($this->client->downloadWhenReady($url)) as $xml) {
+                        $files++;
+                        $notice = $law === ProcurementLaw::Fz223 ? $this->parser223->parse($xml) : $this->parser44->parse($xml);
+                        if ($notice === null) {
+                            continue;
+                        }
+                        $parsed++;
 
-                    if ($this->save($regionCode, $notice)) {
-                        $saved++;
+                        if (! $this->humidification->matchesText($notice->subject, $notice->objectNames)) {
+                            continue;
+                        }
+                        // Срок подачи прошёл больше месяца назад — такие и так удаляются каждую ночь.
+                        if (($notice->submissionEndsAt ?? $notice->publishedAt)->lt($oldest)) {
+                            continue;
+                        }
+                        $matched++;
+
+                        if ($this->save($law, $regionCode, $notice)) {
+                            $saved++;
+                        }
                     }
                 }
             }
@@ -75,10 +88,10 @@ class NoticeImporter
     }
 
     /** false — в базе уже более свежая редакция. */
-    private function save(string $regionCode, ParsedNotice $notice): bool
+    private function save(ProcurementLaw $law, string $regionCode, ParsedNotice $notice): bool
     {
         $existing = PurchaseNotice::query()
-            ->where('law', ProcurementLaw::Fz44)
+            ->where('law', $law)
             ->where('purchase_number', $notice->purchaseNumber)
             ->first();
 
@@ -86,7 +99,7 @@ class NoticeImporter
             return false;
         }
 
-        $record = $existing ?? new PurchaseNotice(['law' => ProcurementLaw::Fz44, 'purchase_number' => $notice->purchaseNumber]);
+        $record = $existing ?? new PurchaseNotice(['law' => $law, 'purchase_number' => $notice->purchaseNumber]);
         $record->fill([
             'version_number' => $notice->versionNumber,
             'region_code' => $regionCode,

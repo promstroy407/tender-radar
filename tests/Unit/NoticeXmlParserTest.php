@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Unit;
 
 use App\Services\Eis\ContractXmlParser;
+use App\Services\Eis\EisXml;
 use App\Services\Eis\NoticeXmlParser;
 use PHPUnit\Framework\TestCase;
 
@@ -116,6 +117,6 @@ XML;
 
     private function parser(): NoticeXmlParser
     {
-        return new NoticeXmlParser(new ContractXmlParser);
+        return new NoticeXmlParser(new ContractXmlParser, new EisXml);
     }
 }

@@ -28,6 +28,7 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Http;
 use Tests\Concerns\FakesEis;
 use Tests\TestCase;
+use Tests\Unit\Notice223XmlParserTest;
 use Tests\Unit\NoticeXmlParserTest;
 
 class PurchaseNoticesTest extends TestCase
@@ -84,7 +85,31 @@ class PurchaseNoticesTest extends TestCase
         }
 
         $log = $this->app->make(EisImportLog::class)->entries();
-        $this->assertSame(['region' => '59', 'source' => 'notices', 'archives' => 4, 'matched' => 4, 'saved' => 4], array_intersect_key($log[0], array_flip(['region', 'source', 'archives', 'matched', 'saved'])));
+        // 4 способа 44-ФЗ и 5 — 223-ФЗ; извещение 44-ФЗ разбирается только разбором 44-ФЗ.
+        $this->assertSame(['region' => '59', 'source' => 'notices', 'archives' => 9, 'matched' => 4, 'saved' => 4], array_intersect_key($log[0], array_flip(['region', 'source', 'archives', 'matched', 'saved'])));
+    }
+
+    public function test_223_notices_are_collected_too(): void
+    {
+        $this->fakeEis(['notice_223.xml' => Notice223XmlParserTest::xml()]);
+
+        $this->runDay(EisSource::Notices);
+
+        $notice = PurchaseNotice::query()->sole();
+        $this->assertSame(ProcurementLaw::Fz223, $notice->law);
+        $this->assertSame('32699999001', $notice->purchase_number);
+        $this->assertSame('59', $notice->region_code);
+        $this->assertSame(25_741_250, $notice->max_price_kopecks);
+        $this->assertSame('2026-12-24 05:00', $notice->submission_ends_at?->utc()->format('Y-m-d H:i'));
+
+        foreach (NoticeImporter::DOCUMENT_TYPES_223 as $type) {
+            Http::assertSent(fn (Request $request): bool => str_contains($request->body(), '<orgRegion>59</orgRegion><subsystemType>RI223</subsystemType><documentType223>'.$type.'</documentType223>'));
+        }
+
+        $this->actingAs(User::factory()->admin()->create())->get('/purchases')
+            ->assertOk()
+            ->assertSee('223-ФЗ')
+            ->assertSee('Монтаж системы увлажнения воздуха в здании музея');
     }
 
     public function test_older_version_does_not_overwrite_newer_one(): void
