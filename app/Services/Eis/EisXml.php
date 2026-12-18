@@ -46,7 +46,9 @@ class EisXml
         $nodes = [];
         if ($list instanceof DOMNodeList) {
             foreach ($list as $node) {
-                $nodes[] = $node;
+                if ($node instanceof DOMNode) {
+                    $nodes[] = $node;
+                }
             }
         }
 
