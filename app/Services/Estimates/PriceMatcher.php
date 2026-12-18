@@ -12,6 +12,8 @@ use Illuminate\Support\Collection;
  * Побеждает самая конкретная фраза (больше совпавших букв); единицы должны
  * быть одного рода — метры к метрам, штуки к штукам. Демонтаж сопоставляется
  * только с позициями демонтажа, монтаж — только с монтажом: цены у них разные.
+ * Ключевое слово с «!» — исключение: строка, которая начинается с этих слов, —
+ * не эта работа («!кабель канал»: сам кабель-канал — не прокладка кабеля в нём).
  */
 class PriceMatcher
 {
@@ -34,7 +36,15 @@ class PriceMatcher
                 continue;
             }
 
-            foreach ($item->keywordList() as $phrase) {
+            $phrases = $item->keywordList();
+            if ($this->excluded($text, $phrases)) {
+                continue;
+            }
+
+            foreach ($phrases as $phrase) {
+                if (str_starts_with($phrase, '!')) {
+                    continue;
+                }
                 $score = $this->score($text, $phrase);
                 if ($score > $bestScore) {
                     $best = $item;
@@ -44,6 +54,32 @@ class PriceMatcher
         }
 
         return $best;
+    }
+
+    /**
+     * @param  list<string>  $phrases
+     */
+    private function excluded(string $text, array $phrases): bool
+    {
+        foreach ($phrases as $phrase) {
+            if (! str_starts_with($phrase, '!')) {
+                continue;
+            }
+            $words = explode(' ', $this->normalize(mb_substr($phrase, 1)));
+            $head = explode(' ', $text);
+            $all = $words !== [''];
+            foreach ($words as $i => $word) {
+                if (! isset($head[$i]) || ! str_starts_with($head[$i], $word)) {
+                    $all = false;
+                    break;
+                }
+            }
+            if ($all) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**

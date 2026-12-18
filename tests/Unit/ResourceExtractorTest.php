@@ -40,4 +40,19 @@ class ResourceExtractorTest extends TestCase
         $this->assertSame('Прибор ППКОПУ «АКОР-496М»', $found[2]->name);
         $this->assertSame(7_012_605, $found[2]->totalKopecks);
     }
+
+    public function test_moscow_sn2012_works(): void
+    {
+        // Смета СН-2012 (Москва, закупка 3512): работа и её материал с подномером.
+        $rows = [
+            ['52', '1.21-3103-21-2/1', 'Затягивание проводов и кабелей в проложенные трубы', '100 м', 56.56, null, 1, 1, 251354.34],
+            ['52,1', '21.23-8-139', 'Кабели силовые с медными жилами', 'км', 5.76912, 66009.8, 1, 1, 380818.46],
+        ];
+
+        $works = (new ResourceExtractor(new NumberParser, new UnitNormalizer))->works([$rows]);
+
+        $this->assertCount(1, $works);
+        $this->assertSame('м', $works[0]->unit);
+        $this->assertSame(5_656_000, $works[0]->quantityMilli);
+    }
 }

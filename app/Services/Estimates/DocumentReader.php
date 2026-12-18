@@ -9,6 +9,7 @@ use DOMElement;
 use Illuminate\Process\Factory as ProcessFactory;
 use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\IOFactory;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use Throwable;
 use ZipArchive;
 
@@ -175,6 +176,10 @@ class DocumentReader
 
         $tables = [];
         foreach ($book->getAllSheets() as $sheet) {
+            // Скрытые листы — служебные данные программы, а не документ.
+            if ($sheet->getSheetState() !== Worksheet::SHEETSTATE_VISIBLE) {
+                continue;
+            }
             $lastRow = min($sheet->getHighestDataRow(), self::MAX_ROWS);
             $lastColumn = min(Coordinate::columnIndexFromString($sheet->getHighestDataColumn()), self::MAX_COLUMNS);
 

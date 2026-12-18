@@ -29,6 +29,7 @@
 </label>
 <label>Ключевые слова
     <textarea name="keywords" rows="2" maxlength="2000" required>{{ $item?->keywords }}</textarea>
+    <small class="muted" style="font-size:12px">Через запятую. С «!» — исключение: «!кабель канал» — строка сметы, которая начинается с этих слов, не эта работа.</small>
 </label>
 <input type="hidden" name="is_active" value="0">
 <label class="check"><input type="checkbox" name="is_active" value="1" @checked($item === null || $item->is_active)> Использовать в расчёте</label>
