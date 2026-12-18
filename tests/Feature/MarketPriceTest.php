@@ -46,7 +46,7 @@ class MarketPriceTest extends TestCase
         $this->assertFalse($resolver->isMarket($item->fresh() ?? $item, '12'));
     }
 
-    public function test_market_does_not_lower_price_below_norm_but_manual_price_wins(): void
+    public function test_norm_wins_over_market_and_manual_price_wins(): void
     {
         // Норма региона — 2 934,39 ₽/шт (как у дымового извещателя в Подмосковье).
         $this->app->instance(NormativePricer::class, new class extends NormativePricer
@@ -68,10 +68,15 @@ class MarketPriceTest extends TestCase
         $this->assertSame(293_439, $resolver->unitPrice($item, '50'));
         $this->assertFalse($resolver->isMarket($item, '50'));
 
-        // Рынок выше нормы — по рынку.
+        // Рынок выше нормы — всё равно по норме (решение владельца 18.12.2026).
         $item->update(['work_price_kopecks' => 350_000, 'market_sources' => [['title' => 'Прайс', 'url' => 'https://a.example.test', 'price_kopecks' => 350_000]]]);
-        $this->assertSame(350_000, $resolver->unitPrice($item->fresh() ?? $item, '50'));
-        $this->assertTrue($resolver->isMarket($item->fresh() ?? $item, '50'));
+        $this->assertSame(293_439, $resolver->unitPrice($item->fresh() ?? $item, '50'));
+        $this->assertFalse($resolver->isMarket($item->fresh() ?? $item, '50'));
+
+        // Без нормы — по рынку.
+        $noNorm = PriceItem::factory()->create(['gesn_code' => null, 'work_price_kopecks' => 350_000, 'work_price_is_market' => true]);
+        $this->assertSame(350_000, $resolver->unitPrice($noNorm, '50'));
+        $this->assertTrue($resolver->isMarket($noNorm, '50'));
 
         // Вписали свою — она главнее и нормы, и рынка. Сохранение без смены цены её не делает ручной.
         $admin = User::factory()->admin()->create();
@@ -187,7 +192,7 @@ class MarketPriceTest extends TestCase
         $this->actingAs(User::factory()->admin()->create())->get('/prices')
             ->assertOk()
             ->assertSee('рынок ≈ 3000 ₽/шт')
-            ->assertSee('Считается большее из нормы ГЭСН и максимальной рыночной')
+            ->assertSee('Рынок берётся, только если нормы ГЭСН нет')
             ->assertSee('https://a.example.test/price')
             ->assertSee('проверено 25.11.2026');
     }
