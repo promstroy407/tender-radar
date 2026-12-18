@@ -28,7 +28,7 @@ class ReparseEstimatesTest extends TestCase
         EstimateFile::factory()->create(['status' => EstimateFileStatus::Failed]);
 
         Queue::fake();
-        $this->artisan('estimates:reparse')->assertSuccessful();
+        $this->command('estimates:reparse')->assertSuccessful();
 
         Queue::assertPushed(ParseEstimateFile::class, 1);
         Queue::assertPushed(ParseEstimateFile::class, fn (ParseEstimateFile $job): bool => $job->file->is($auto));
