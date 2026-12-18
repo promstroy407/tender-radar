@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Enums\ContractKind;
+use App\Enums\LineMatch;
 use App\Models\Contract;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Builder;
@@ -35,13 +36,16 @@ class AutoOfferSelector
     public function candidates(CarbonInterface $now, ?int $limit = null): Collection
     {
         $query = Contract::query()
-            ->with(['company', 'region'])
+            ->with(['company', 'region', 'estimate'])
             ->whereIn('kind', [ContractKind::Profile, ContractKind::General])
             ->whereJsonLength('sections', '>', 0)
             ->whereHas('region', fn (Builder $region): Builder => $region->where('is_enabled', true)
                 ->whereColumn('contracts.amount_kopecks', '>=', 'regions.min_amount_kopecks'))
             ->where('signed_at', '>=', $now->copy()->startOfDay()->subDays(self::FRESH_DAYS))
             ->whereHas('company', fn (Builder $company): Builder => $company->whereNotNull('email')->where('email', 'like', '%@%'))
+            ->whereHas('estimate.files')
+            ->whereHas('estimate.lines', fn (Builder $line): Builder => $line->whereNotNull('price_item_id')
+                ->where('match', '!=', LineMatch::Skip))
             ->whereDoesntHave('deal')
             ->whereDoesntHave('offer')
             ->whereDoesntHave('company.contracts.offer', fn (Builder $offer): Builder => $offer

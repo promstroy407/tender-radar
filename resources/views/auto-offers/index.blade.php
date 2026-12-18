@@ -14,7 +14,7 @@
         <p class="muted">
             Отбор: профильные и генподряд с нашими разделами, рабочие регионы и сумма от порога региона,
             подписан за последние {{ $freshDays }} дней, у победителя есть почта, по контракту нет сделки и письма,
-            этому победителю не писали {{ $pauseDays }} дней. Сначала крупные. В день — не больше {{ $dailyLimit }}.
+            этому победителю не писали {{ $pauseDays }} дней, в документации есть проект или смета с нашими работами. Сначала крупные. В день — не больше {{ $dailyLimit }}.
         </p>
         <p><b>Прошли отбор: {{ $contracts->count() }}</b></p>
     </section>
@@ -35,8 +35,15 @@
                 <span class="muted">заключён {{ $contract->signed_at->format('d.m.Y') }}</span>
             </div>
             <p class="muted" style="color:var(--ink2)">Победитель: <b>{{ $contract->company->name }}</b> · {{ $contract->company->email }}</p>
+            @php $summary = $summaries[$contract->id]; @endphp
+            @if ($summary !== null)
+                <p class="muted" style="color:var(--ink2)">Наш просчёт работ: <b>{{ $money->format($summary->priceListKopecks) }}</b> · посчитано позиций {{ $summary->linesPriced }} из {{ $summary->linesTotal }}</p>
+            @endif
             <p class="muted" style="font-size:13px">Тема письма: {{ $subjects[$contract->id] }}</p>
             <div class="row" style="justify-content:flex-end">
+                @if ($summary !== null)
+                    <a class="button secondary" href="{{ route('estimates.show', $contract) }}">Просчёт</a>
+                @endif
                 <a class="button secondary" href="{{ route('tenders.show', $contract) }}">Карточка</a>
             </div>
         </article>
