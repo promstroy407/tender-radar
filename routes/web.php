@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\AutoOfferController;
 use App\Http\Controllers\CalculatorController;
 use App\Http\Controllers\ContractController;
 use App\Http\Controllers\ContractDocumentsController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\TelegramSettingsController;
 use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\TenderController;
 use App\Http\Middleware\VerifyTelegramWebhookSecret;
+use App\Models\Contract;
 use App\Models\Deal;
 use App\Models\DesignProject;
 use App\Models\Estimate;
@@ -44,6 +46,11 @@ Route::middleware('auth')->group(function (): void {
     Route::get('tenders/{contract}', [TenderController::class, 'show'])
         ->can('view', 'contract')
         ->name('tenders.show');
+
+    // Проба автоотправки писем победителям: кому ушло бы письмо, ничего не отправляет.
+    Route::get('auto-offers', [AutoOfferController::class, 'index'])
+        ->middleware('can:viewAny,'.Contract::class)
+        ->name('auto-offers');
 
     // Закупки по увлажнению: победителя ещё нет, заявки принимаются.
     Route::get('purchases', [PurchaseNoticeController::class, 'index'])
