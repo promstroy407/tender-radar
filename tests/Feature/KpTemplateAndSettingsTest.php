@@ -20,14 +20,21 @@ class KpTemplateAndSettingsTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_default_template_warns_about_missing_attachment(): void
+    public function test_default_template_is_the_owner_approved_letter(): void
     {
         Storage::fake('local');
 
+        // Письмо согласовано владельцем 18.12.2026 и не обещает вложение.
         $this->actingAs($this->admin())->get('/template')
             ->assertOk()
-            ->assertSee('Субподряд: электромонтаж и слаботочка на объекте {объект}')
-            ->assertSee('PDF с КП не загружен');
+            ->assertSee('{объект} — электромонтаж')
+            ->assertSee('я руковожу компанией «ЭлектроСтрой Марий Эл»')
+            ->assertDontSee('PDF с КП не загружен');
+
+        // Текст обещает вложение, а файла нет — предупреждение.
+        $this->actingAs($this->admin())->put('/template', ['subject' => 'Тема', 'body' => 'КП во вложении', 'daily_limit' => '30'])
+            ->assertRedirect('/template');
+        $this->actingAs($this->admin())->get('/template')->assertSee('PDF с КП не загружен');
     }
 
     public function test_template_is_saved_and_rendered_with_fields(): void
