@@ -46,6 +46,7 @@ class EstimateParser
             }
 
             $totals = $this->normative->extract($tables);
+            $isEstimate = $totals !== null || array_filter($withHeader, fn (array $rows): bool => $this->extractor->hasCodeColumn($rows)) !== [];
 
             // ТЗ в Word без таблицы объёмов: черновик работ по тексту («Длина – 113 м», «Количество – 2 шт»).
             if ($lines === [] && $totals === null && $file->extension() === 'docx') {
@@ -67,7 +68,7 @@ class EstimateParser
                 $materials = $this->resources->materials($tables);
             }
 
-            $this->store($file, $lines, $totals, $materials);
+            $this->store($file, $lines, $totals, $materials, $isEstimate);
         } catch (EstimateReadException $e) {
             $this->fail($file, $e->getMessage());
         } catch (Throwable $e) {
@@ -80,12 +81,12 @@ class EstimateParser
      * @param  list<ExtractedLine>  $lines
      * @param  list<ExtractedMaterial>  $materials
      */
-    private function store(EstimateFile $file, array $lines, ?NormativeTotals $totals, array $materials): void
+    private function store(EstimateFile $file, array $lines, ?NormativeTotals $totals, array $materials, bool $isEstimate): void
     {
         $items = PriceItem::query()->where('is_active', true)->get();
         $now = now();
 
-        $this->db->transaction(function () use ($file, $lines, $items, $now, $totals, $materials): void {
+        $this->db->transaction(function () use ($file, $lines, $items, $now, $totals, $materials, $isEstimate): void {
             $file->lines()->delete();
             $file->materials()->delete();
 
@@ -136,6 +137,7 @@ class EstimateParser
                 'norm_total_kopecks' => $totals?->totalKopecks,
                 'norm_materials_kopecks' => $totals?->materialsKopecks,
                 'norm_equipment_kopecks' => $totals?->equipmentKopecks,
+                'is_estimate' => $isEstimate,
             ])->save();
         });
     }
@@ -150,6 +152,7 @@ class EstimateParser
             'norm_total_kopecks' => null,
             'norm_materials_kopecks' => null,
             'norm_equipment_kopecks' => null,
+            'is_estimate' => false,
         ])->save();
     }
 }

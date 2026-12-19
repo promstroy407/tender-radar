@@ -26,9 +26,10 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property int|null $norm_total_kopecks
  * @property int|null $norm_materials_kopecks
  * @property int|null $norm_equipment_kopecks
+ * @property bool $is_estimate
  * @property-read Estimate $estimate
  */
-#[Fillable(['estimate_id', 'original_name', 'path', 'size_bytes', 'status', 'error', 'norm_total_kopecks', 'norm_materials_kopecks', 'norm_equipment_kopecks'])]
+#[Fillable(['estimate_id', 'original_name', 'path', 'size_bytes', 'status', 'error', 'norm_total_kopecks', 'norm_materials_kopecks', 'norm_equipment_kopecks', 'is_estimate'])]
 class EstimateFile extends Model
 {
     /** @use HasFactory<EstimateFileFactory> */
@@ -84,6 +85,20 @@ class EstimateFile extends Model
             'norm_total_kopecks' => 'integer',
             'norm_materials_kopecks' => 'integer',
             'norm_equipment_kopecks' => 'integer',
+            'is_estimate' => 'boolean',
         ];
+    }
+
+    /**
+     * Насколько файл надёжен как источник объёмов: смета с распознанными итогами — 2,
+     * смета с шифрами расценок — 1, ведомость объёмов, проект, ТЗ — 0.
+     */
+    public function sourceRank(): int
+    {
+        return match (true) {
+            $this->norm_total_kopecks !== null => 2,
+            $this->is_estimate => 1,
+            default => 0,
+        };
     }
 }
