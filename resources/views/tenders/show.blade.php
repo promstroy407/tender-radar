@@ -63,8 +63,15 @@
             <div><span>Телефон</span><span>@if ($company->phone)<a href="tel:{{ $company->phone }}">{{ $company->phone }}</a>@else нет @endif</span></div>
             <div><span>Сайт</span><span>{{ $company->website ?? 'нет' }}</span></div>
             <div><span>Руководитель</span><span>{{ $company->director_name ?? 'нет' }}</span></div>
+            @if ($company->contacts_checked_at)
+                @if ($company->vk_url)<div><span>ВК</span><span><a href="{{ $company->vk_url }}" target="_blank" rel="noopener">{{ $company->vk_url }}</a></span></div>@endif
+                @if ($company->telegram_url)<div><span>Telegram</span><span><a href="{{ $company->telegram_url }}" target="_blank" rel="noopener">{{ $company->telegram_url }}</a></span></div>@endif
+                @if ($company->whatsapp_phone)<div><span>WhatsApp</span><span><a href="https://wa.me/{{ $company->whatsapp_phone }}" target="_blank" rel="noopener">+{{ $company->whatsapp_phone }}</a></span></div>@endif
+                @if ($company->site_phone)<div><span>Телефон с сайта</span><span><a href="tel:{{ $company->site_phone }}">{{ $company->site_phone }}</a></span></div>@endif
+                @if ($company->form_url)<div><span>Форма заявки</span><span><a href="{{ $company->form_url }}" target="_blank" rel="noopener">на сайте</a></span></div>@endif
+            @endif
         </div>
-        <p class="muted" style="font-size:12px">Источник контактов: карточка контракта в ЕИС.</p>
+        <p class="muted" style="font-size:12px">Источник контактов: карточка контракта в ЕИС@if ($company->contacts_checked_at); ВК, мессенджеры и форма — с сайта {{ $company->site_url }}, проверено {{ $company->contacts_checked_at->format('d.m.Y') }}@if ($company->contacts_error) ({{ $company->contacts_error }})@endif @endif.</p>
     </section>
 
     <section class="card">

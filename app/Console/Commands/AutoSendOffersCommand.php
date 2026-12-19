@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Console\Commands;
 
 use App\Enums\SettingKey;
+use App\Models\Company;
 use App\Models\User;
 use App\Services\AutoOfferSelector;
 use App\Services\KpTemplateService;
@@ -64,10 +65,15 @@ class AutoSendOffersCommand extends Command
 
         $sent = [];
         $errors = [];
+        $reachable = 0;
         foreach ($selector->candidates(Carbon::now(), $left) as $contract) {
             try {
                 $sender->sendEmail($contract, $user);
-                $sent[] = '• '.$contract->company->name.' — '.$template->render($contract)->subject;
+                $sent[] = '• '.$contract->company->name.' — '.$template->render($contract)->subject.$this->channels($contract->company);
+                if ($contract->company->vk_url !== null || $contract->company->telegram_url !== null
+                    || $contract->company->whatsapp_phone !== null || $contract->company->form_url !== null) {
+                    $reachable++;
+                }
             } catch (OfferException $e) {
                 $errors[] = '• '.$contract->company->name.': '.$e->getMessage();
             }
@@ -78,6 +84,10 @@ class AutoSendOffersCommand extends Command
             if ($sent !== []) {
                 $text .= "\n".implode("\n", $sent);
             }
+            if ($reachable > 0) {
+                $text .= "\n\nЕщё можно написать в ВК, мессенджер или форму на сайте: ".$reachable.' из '.count($sent)
+                    .'. Скажите в чате Claude «пиши» — напишу, пока вы за компьютером.';
+            }
             if ($errors !== []) {
                 $text .= "\n\nНе ушли:\n".implode("\n", $errors);
             }
@@ -87,5 +97,18 @@ class AutoSendOffersCommand extends Command
         $this->info('Отправлено: '.count($sent).', ошибок: '.count($errors));
 
         return self::SUCCESS;
+    }
+
+    /** « (ВК, WhatsApp, форма)» — где ещё есть победитель, по его сайту. */
+    private function channels(Company $company): string
+    {
+        $found = array_keys(array_filter([
+            'ВК' => $company->vk_url !== null,
+            'Telegram' => $company->telegram_url !== null,
+            'WhatsApp' => $company->whatsapp_phone !== null,
+            'форма на сайте' => $company->form_url !== null,
+        ]));
+
+        return $found === [] ? '' : ' ('.implode(', ', $found).')';
     }
 }
