@@ -246,6 +246,8 @@ class EstimateTest extends TestCase
         $this->assertSame('Монтаж шкафа управления (вентиляция, автоматика)', $matcher->match('Щит управления ЩУ 5102-03.В2', 'шт', $items)?->name);
         $this->assertNotSame('Прокладка кабеля шлейфа', $matcher->match('Кабели силовые с медными жилами, с изоляцией и оболочкой пониженной пожароопасности', 'м', $items)?->name);
         $this->assertSame('Прокладка кабеля шлейфа', $matcher->match('Кабель КПСЭнг(А)-FRLS 1х2х0,75', 'м', $items)?->name);
+        $this->assertNotSame('Монтаж датчика движения или открытия', $matcher->match('Строительно-монтажная клемма СМК 222-413', 'шт', $items)?->name);
+        $this->assertSame('Монтаж датчика движения или открытия', $matcher->match('Извещатель охранный магнитоконтактный СМК-1', 'шт', $items)?->name);
     }
 
     public function test_line_can_be_matched_manually_or_skipped(): void
