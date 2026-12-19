@@ -1,0 +1,58 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Enums\SettingKey;
+use App\Models\OwnerMessage;
+use App\Models\User;
+use App\Services\SettingsService;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class TelegramLoginTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_owner_gets_one_time_link_and_signs_in_without_password(): void
+    {
+        $admin = User::factory()->admin()->create();
+        $this->app->make(SettingsService::class)->put(SettingKey::TelegramOwnerChatId, '123456');
+
+        $this->get('/login')->assertOk()->assertSee('Войти через Telegram');
+        $this->post('/login/telegram')->assertRedirect('/login')->assertSessionHas('status');
+
+        $text = (string) OwnerMessage::query()->sole()->text;
+        $this->assertSame(1, preg_match('#/login/telegram/([A-Za-z0-9]{48})#', $text, $m));
+
+        $this->get('/login/telegram/'.$m[1])->assertRedirect('/');
+        $this->assertAuthenticatedAs($admin);
+
+        // Второй раз ссылка не работает.
+        $this->post('/logout');
+        $this->get('/login/telegram/'.$m[1])->assertRedirect('/login')->assertSessionHas('error');
+        $this->assertGuest();
+    }
+
+    public function test_button_is_limited_and_needs_linked_owner_chat(): void
+    {
+        User::factory()->admin()->create();
+
+        $this->post('/login/telegram')->assertSessionHas('error');
+        $this->assertSame(0, OwnerMessage::query()->count());
+
+        $this->app->make(SettingsService::class)->put(SettingKey::TelegramOwnerChatId, '123456');
+        $this->post('/login/telegram')->assertSessionHas('status');
+        $this->post('/login/telegram')->assertSessionHas('status');
+        $this->assertSame(1, OwnerMessage::query()->count());
+    }
+
+    public function test_wrong_token_does_not_sign_in(): void
+    {
+        User::factory()->admin()->create();
+
+        $this->get('/login/telegram/'.str_repeat('a', 48))->assertRedirect('/login');
+        $this->assertGuest();
+    }
+}
