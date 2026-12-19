@@ -89,7 +89,7 @@ class OfferSendingTest extends TestCase
         $contract = $this->contract('info@winner.test');
 
         $this->actingAs(User::factory()->admin()->create())->post('/tenders/'.$contract->id.'/email')
-            ->assertSessionHas('error', fn (string $error): bool => str_contains($error, 'ещё не подключена'));
+            ->assertSessionHas('error', fn (string $error): bool => str_contains($error, 'не подключена'));
 
         Mail::assertNothingSent();
         $this->assertSame(0, Offer::query()->count());

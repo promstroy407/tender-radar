@@ -19,6 +19,7 @@ use App\Http\Controllers\OfferController;
 use App\Http\Controllers\PriceController;
 use App\Http\Controllers\PurchaseNoticeController;
 use App\Http\Controllers\SearchSettingsController;
+use App\Http\Controllers\MailSettingsController;
 use App\Http\Controllers\TelegramSettingsController;
 use App\Http\Controllers\TelegramWebhookController;
 use App\Http\Controllers\TenderController;
@@ -51,6 +52,13 @@ Route::middleware('auth')->group(function (): void {
     Route::get('auto-offers', [AutoOfferController::class, 'index'])
         ->middleware('can:viewAny,'.Contract::class)
         ->name('auto-offers');
+    // Включить / выключить автоотправку — только администратор.
+    Route::post('auto-offers/enabled', [AutoOfferController::class, 'enable'])
+        ->middleware('can:update,'.Setting::class)
+        ->name('auto-offers.enable');
+    Route::delete('auto-offers/enabled', [AutoOfferController::class, 'disable'])
+        ->middleware('can:update,'.Setting::class)
+        ->name('auto-offers.disable');
 
     // Закупки по увлажнению: победителя ещё нет, заявки принимаются.
     Route::get('purchases', [PurchaseNoticeController::class, 'index'])
@@ -155,6 +163,15 @@ Route::middleware('auth')->group(function (): void {
             Route::put('/', 'update')->name('.update');
             Route::post('probe', 'probe')->name('.probe');
             Route::post('import', 'import')->name('.import');
+        });
+
+    Route::prefix('settings/mail')->name('settings.mail')
+        ->middleware('can:update,'.Setting::class)
+        ->controller(MailSettingsController::class)
+        ->group(function (): void {
+            Route::get('/', 'edit');
+            Route::put('/', 'update')->name('.update');
+            Route::post('test', 'test')->name('.test');
         });
 
     Route::prefix('settings/telegram')->name('settings.telegram')

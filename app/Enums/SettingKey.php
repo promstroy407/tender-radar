@@ -18,5 +18,10 @@ enum SettingKey: string
     case KpSubject = 'kp.subject';
     case KpBody = 'kp.body';
     case KpDailyLimit = 'kp.daily_limit';
+    // Ящик для писем победителям (Яндекс) и пароль приложения к нему — вставляются в «Настройки → Почта».
+    case MailAddress = 'mail.address';
+    case MailPassword = 'mail.password';
+    // Автоотправка первого письма победителям: '1' — включена (владелец 19.12.2026).
+    case AutoSendEnabled = 'kp.auto_send';
     case NormativesStatus = 'normatives.status';
 }

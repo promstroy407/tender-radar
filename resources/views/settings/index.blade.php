@@ -37,6 +37,7 @@
             <a class="button secondary" href="{{ route('prices') }}">Прайс работ</a>
             <a class="button secondary" href="{{ route('materials') }}">Материалы</a>
             <a class="button secondary" href="{{ route('template') }}">Шаблон и лимит писем</a>
+            <a class="button secondary" href="{{ route('settings.mail') }}">Почта</a>
             <a class="button secondary" href="{{ route('settings.telegram') }}">Telegram</a>
             <a class="button secondary" href="{{ route('settings.eis') }}">ЕИС</a>
         </div>

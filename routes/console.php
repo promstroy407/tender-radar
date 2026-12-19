@@ -37,3 +37,7 @@ Schedule::command('eis:import --days=3')->dailyAt('05:41')->withoutOverlapping(3
 
 // Цены материалов раздела «Проект» с сайтов магазинов: раз в неделю, ночью в понедельник.
 Schedule::job(new RefreshMaterialPrices)->weeklyOn(1, '04:13');
+
+// Автоотправка первого письма победителям (если владелец включил): по будням утром,
+// не больше дневного лимита. Итог — владельцу в Telegram (решение 19.12.2026).
+Schedule::command('offers:auto-send')->weekdays()->at('09:37')->withoutOverlapping(60);
