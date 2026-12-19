@@ -9,6 +9,7 @@ use App\Services\TelegramLoginService;
 use Illuminate\Cache\RateLimiter;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
 use Illuminate\Contracts\Auth\StatefulGuard;
+use Illuminate\Contracts\View\View;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 
@@ -34,6 +35,15 @@ class TelegramLoginController extends Controller
         $this->limiter->hit($key, 60);
 
         return redirect()->route('login')->with('status', 'Ссылка для входа отправлена в Telegram (придёт в течение минуты). Откройте её на этом устройстве.');
+    }
+
+    /**
+     * Страница с кнопкой «Войти». Ссылку тратит только нажатие (POST): Telegram сам
+     * открывает ссылки ради превью, и одноразовая ссылка сгорала до нажатия владельцем.
+     */
+    public function show(string $token): View
+    {
+        return view('auth.telegram-login', ['token' => $token]);
     }
 
     public function enter(Request $request, string $token): RedirectResponse

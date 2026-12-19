@@ -42,9 +42,12 @@ Route::middleware('guest')->group(function (): void {
     Route::post('login', [LoginController::class, 'store']);
     // Вход без пароля: ссылка от бота в Telegram владельца (19.12.2026).
     Route::post('login/telegram', [TelegramLoginController::class, 'send'])->name('login.telegram.send');
-    Route::get('login/telegram/{token}', [TelegramLoginController::class, 'enter'])
+    Route::get('login/telegram/{token}', [TelegramLoginController::class, 'show'])
         ->where('token', '[A-Za-z0-9]{48}')
         ->name('login.telegram');
+    Route::post('login/telegram/{token}', [TelegramLoginController::class, 'enter'])
+        ->where('token', '[A-Za-z0-9]{48}')
+        ->name('login.telegram.enter');
 });
 
 Route::middleware('auth')->group(function (): void {
