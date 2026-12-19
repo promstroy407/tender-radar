@@ -25,6 +25,7 @@ use Illuminate\Support\Facades\Queue;
 use Illuminate\Support\Facades\Storage;
 use PhpOffice\PhpSpreadsheet\IOFactory;
 use PhpOffice\PhpSpreadsheet\Spreadsheet;
+use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 use PhpOffice\PhpSpreadsheet\Writer\Xlsx;
 use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Tests\TestCase;
@@ -467,6 +468,38 @@ class EstimateTest extends TestCase
         $summary = $this->app->make(EstimateCalculator::class)->summarize($estimate, $estimate->lines()->with('priceItem')->get());
 
         $this->assertSame(121 * 100_000, $summary->priceListKopecks);
+    }
+
+    public function test_workbook_with_estimate_sheet_reads_only_estimate(): void
+    {
+        // Закупка 3431 (Smeta.RU): лист сметы с шифрами, рядом — ведомость объёмов
+        // и скрытый служебный лист с той же сметой. Считаем только работы сметы.
+        $book = new Spreadsheet;
+        $book->getActiveSheet()->fromArray([
+            ['№№ п/п', 'Шифр расценки и коды ресурсов', 'Наименование работ и затрат', 'Единица измерения', 'Кол-во единиц'],
+            ['5', '1.21-3103-7-1/1', 'Прокладка проводов и кабелей в лотках, провод сечением до 6 мм2', '100 м', 39.4],
+            ['5,2', '21.23-8-269', 'Кабели силовые ВВГнг(А)-LSLTx 3х1,5', 'км', 4.0188],
+        ], null, 'A1', true);
+        $book->createSheet()->fromArray([
+            ['№ п/п', 'Наименование работ и затрат', 'Единица измерения', 'Количество'],
+            ['5', 'Прокладка проводов и кабелей в лотках, провод сечением до 6 мм2', '100 м', 39.4],
+        ], null, 'A1', true);
+        $hidden = $book->createSheet();
+        $hidden->fromArray([['17', '1', 'Прокладка проводов и кабелей в лотках', '100 м', '39.4']], null, 'A1', true);
+        $hidden->setSheetState(Worksheet::SHEETSTATE_HIDDEN);
+        $path = (string) tempnam(sys_get_temp_dir(), 'xlsx');
+        (new Xlsx($book))->save($path);
+        $contract = Contract::factory()->hot()->create();
+
+        $this->actingAs($this->admin())
+            ->post('/tenders/'.$contract->id.'/estimate/files', ['files' => [new UploadedFile($path, 'smeta.xlsx', null, null, true)]])
+            ->assertRedirect();
+
+        $file = EstimateFile::query()->sole();
+        $this->assertTrue($file->is_estimate);
+        $lines = EstimateLine::query()->get();
+        $this->assertCount(1, $lines);
+        $this->assertSame(3_940_000, $lines->first()?->quantity_milli);
     }
 
     private function admin(): User
