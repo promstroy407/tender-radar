@@ -255,10 +255,11 @@ class PartnerService
         $status = PartnerStatus::fromLabel((string) $cell('status')) ?? PartnerStatus::New;
         $date = $cell('date');
         $contactedAt = null;
-        if ($date !== null && preg_match('/^(\d{4})-(\d{2})-(\d{2})$|^(\d{2})\.(\d{2})\.(\d{4})$/', $date, $m) === 1) {
-            $contactedAt = isset($m[4]) && $m[4] !== ''
-                ? Carbon::create((int) $m[6], (int) $m[5], (int) $m[4])
-                : Carbon::create((int) $m[1], (int) $m[2], (int) $m[3]);
+        // Дата из таблицы: «2026-12-19» или «19.12.2026».
+        if ($date !== null && preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m) === 1) {
+            $contactedAt = Carbon::create((int) $m[1], (int) $m[2], (int) $m[3]);
+        } elseif ($date !== null && preg_match('/^(\d{2})\.(\d{2})\.(\d{4})$/', $date, $m) === 1) {
+            $contactedAt = Carbon::create((int) $m[3], (int) $m[2], (int) $m[1]);
         }
 
         $data = [
