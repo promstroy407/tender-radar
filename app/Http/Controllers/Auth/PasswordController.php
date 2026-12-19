@@ -8,7 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\PasswordChangeRequest;
 use App\Models\User;
 use Illuminate\Contracts\Auth\Factory as AuthFactory;
-use Illuminate\Contracts\Auth\StatefulGuard;
+use Illuminate\Auth\SessionGuard;
 use Illuminate\Http\RedirectResponse;
 
 /**
@@ -32,7 +32,7 @@ class PasswordController extends Controller
         $user->save();
 
         $guard = $this->auth->guard();
-        if ($guard instanceof StatefulGuard) {
+        if ($guard instanceof SessionGuard) {
             $guard->logoutOtherDevices($request->password());
         }
         $request->session()->regenerate();
