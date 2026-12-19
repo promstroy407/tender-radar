@@ -19,6 +19,7 @@ use App\Http\Controllers\MailSettingsController;
 use App\Http\Controllers\MaterialController;
 use App\Http\Controllers\MaterialsController;
 use App\Http\Controllers\OfferController;
+use App\Http\Controllers\PartnerController;
 use App\Http\Controllers\PriceController;
 use App\Http\Controllers\PurchaseNoticeController;
 use App\Http\Controllers\SearchSettingsController;
@@ -149,6 +150,13 @@ Route::middleware('auth')->group(function (): void {
     Route::put('deals/{deal}/status', [DealController::class, 'updateStatus'])->name('deals.status');
     Route::put('deals/{deal}', [DealController::class, 'update'])->name('deals.update');
     Route::delete('deals/{deal}', [DealController::class, 'destroy'])->can('delete', 'deal')->name('deals.destroy');
+    // Партнёры по увлажнению: дизайнеры, строители, климатические компании (19.12.2026).
+    Route::get('partners', [PartnerController::class, 'index'])->name('partners');
+    Route::post('partners/import', [PartnerController::class, 'import'])->name('partners.import');
+    Route::get('partners/{partner}', [PartnerController::class, 'show'])->can('view', 'partner')->name('partners.show');
+    Route::put('partners/{partner}/status', [PartnerController::class, 'updateStatus'])->name('partners.status');
+    Route::put('partners/{partner}', [PartnerController::class, 'update'])->name('partners.update');
+
     // Старый адрес экрана «В работе» — на случай закладок.
     Route::redirect('work', 'deals')->middleware('can:viewAny,'.Deal::class);
 

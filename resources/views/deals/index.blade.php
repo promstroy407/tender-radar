@@ -8,7 +8,10 @@
             <h1>Сделки</h1>
             <p class="sub">Тендеры и заявки клиентов — одна воронка</p>
         </div>
-        <a class="button secondary" href="{{ route('funnel', array_filter(['source' => $source?->value])) }}" style="min-height:40px;font-size:13px">Воронка</a>
+        <div style="display:flex;gap:8px">
+            <a class="button secondary" href="{{ route('partners') }}" style="min-height:40px;font-size:13px">Партнёры</a>
+            <a class="button secondary" href="{{ route('funnel', array_filter(['source' => $source?->value])) }}" style="min-height:40px;font-size:13px">Воронка</a>
+        </div>
     </div>
     <nav class="scroll-x" aria-label="Статусы">
         @foreach ($statuses as $item)
