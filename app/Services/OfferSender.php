@@ -11,6 +11,7 @@ use App\Models\Offer;
 use App\Models\User;
 use Illuminate\Contracts\Config\Repository as Config;
 use Illuminate\Contracts\Mail\Factory as MailFactory;
+use Illuminate\Mail\Message;
 use Throwable;
 
 /**
@@ -27,6 +28,7 @@ class OfferSender
         private readonly Config $config,
         private readonly KpTemplateService $template,
         private readonly OfferService $offers,
+        private readonly KpMailSettings $kpMail,
     ) {}
 
     public function sendEmail(Contract $contract, User $user): Offer
@@ -51,8 +53,11 @@ class OfferSender
             KpTemplateService::ATTACHMENT_NAME,
         );
 
+        // Ящик из «Настройки → Почта» главнее почты из .env.
+        $mailer = $this->kpMail->apply() ? $this->mail->mailer(KpMailSettings::MAILER) : $this->mail->mailer();
+
         try {
-            $this->mail->mailer()->to($email)->send($mail);
+            $mailer->to($email)->send($mail);
         } catch (Throwable $e) {
             throw new OfferException('Почтовый сервер не принял письмо: '.$e->getMessage());
         }
@@ -62,6 +67,10 @@ class OfferSender
 
     public function mailConfigured(): bool
     {
+        if ($this->kpMail->ready()) {
+            return true;
+        }
+
         $mailer = (string) $this->config->get('mail.default');
 
         return ! in_array($mailer, self::FAKE_MAILERS, true)
@@ -69,10 +78,25 @@ class OfferSender
             && $this->config->get('mail.from.address') !== 'hello@example.com';
     }
 
+    /** Проверочное письмо на свой же ящик: доходит ли почта. */
+    public function sendTest(): void
+    {
+        $this->assertMailConfigured();
+        $mailer = $this->kpMail->apply() ? $this->mail->mailer(KpMailSettings::MAILER) : $this->mail->mailer();
+
+        try {
+            $mailer->raw('Проверка почты Тендер-Радара: письма победителям будут уходить с этого ящика.', function (Message $message): void {
+                $message->to($this->kpMail->address())->subject('Тендер-Радар: проверка почты');
+            });
+        } catch (Throwable $e) {
+            throw new OfferException('Почтовый сервер не принял письмо: '.$e->getMessage());
+        }
+    }
+
     private function assertMailConfigured(): void
     {
         if (! $this->mailConfigured()) {
-            throw new OfferException('Почта для КП ещё не подключена (ящик kp@es12.ru). Пока отправляйте через WhatsApp или Telegram.');
+            throw new OfferException('Почта для писем не подключена: «Настройки → Почта», пароль приложения Яндекса. Пока отправляйте через WhatsApp или Telegram.');
         }
     }
 }

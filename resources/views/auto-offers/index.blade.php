@@ -1,11 +1,11 @@
 @extends('layouts.app')
 
-@section('title', 'Проба автоотправки')
+@section('title', 'Автоотправка писем')
 
 @section('top')
     <div>
-        <h1>Проба автоотправки</h1>
-        <p class="sub">Кому письмо ушло бы сейчас. Ничего не отправляется.</p>
+        <h1>Автоотправка писем</h1>
+        <p class="sub">{{ $enabled ? 'Включена: по будням в 9:37 письма уходят по этому списку.' : 'Выключена: ничего не отправляется, это проба.' }}</p>
     </div>
 @endsection
 
@@ -17,13 +17,29 @@
             этому победителю не писали {{ $pauseDays }} дней, в документации есть проект или смета с нашими работами (не меньше 5 позиций, наших работ от 400 000 ₽, но не дороже контракта). Сначала крупные. В день — не больше {{ $dailyLimit }}.
         </p>
         <p><b>Прошли отбор: {{ $contracts->count() }}</b></p>
+        @can('update', \App\Models\Setting::class)
+            @if ($enabled)
+                <form method="post" action="{{ route('auto-offers.disable') }}">
+                    @csrf
+                    @method('delete')
+                    <button type="submit" class="secondary">Выключить автоотправку</button>
+                </form>
+            @elseif ($mailReady)
+                <form method="post" action="{{ route('auto-offers.enable') }}">
+                    @csrf
+                    <button type="submit">Включить автоотправку</button>
+                </form>
+            @else
+                <p class="muted">Чтобы включить, подключите почту: <a href="{{ route('settings.mail') }}">«Настройки → Почта»</a>.</p>
+            @endif
+        @endcan
     </section>
 
     @forelse ($contracts as $index => $contract)
         <article class="card tender">
             <div class="tags">
                 @if ($index < $dailyLimit)
-                    <span class="badge hot">УШЛО БЫ СЕГОДНЯ</span>
+                    <span class="badge hot">{{ $enabled ? 'УЙДЁТ В БЛИЖАЙШУЮ ОТПРАВКУ' : 'УШЛО БЫ СЕГОДНЯ' }}</span>
                 @endif
                 <span class="badge">{{ $contract->kind->label() }}</span>
                 <span class="badge">{{ $contract->region->name }}</span>

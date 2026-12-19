@@ -21,7 +21,7 @@ class KpTemplateService
 
     public const ATTACHMENT_NAME = 'КП_электромонтаж.pdf';
 
-    public const DEFAULT_DAILY_LIMIT = 30;
+    public const DEFAULT_DAILY_LIMIT = 10;
 
     public const UNSUBSCRIBE = 'Если вам это неактуально, просто ответьте «нет», и я больше не буду беспокоить.';
 
