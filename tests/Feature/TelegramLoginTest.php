@@ -27,12 +27,17 @@ class TelegramLoginTest extends TestCase
         $this->assertSame(1, preg_match('#/login/telegram/([A-Za-z0-9]{48})#', $text, $m));
         $token = $m[1] ?? '';
 
-        $this->get('/login/telegram/'.$token)->assertRedirect('/');
+        // Превью Telegram открывает ссылку — вход не тратится.
+        $this->get('/login/telegram/'.$token)->assertOk()->assertSee('Войти');
+        $this->get('/login/telegram/'.$token)->assertOk();
+        $this->assertGuest();
+
+        $this->post('/login/telegram/'.$token)->assertRedirect('/');
         $this->assertAuthenticatedAs($admin);
 
         // Второй раз ссылка не работает.
         $this->post('/logout');
-        $this->get('/login/telegram/'.$token)->assertRedirect('/login')->assertSessionHas('error');
+        $this->post('/login/telegram/'.$token)->assertRedirect('/login')->assertSessionHas('error');
         $this->assertGuest();
     }
 
@@ -53,7 +58,7 @@ class TelegramLoginTest extends TestCase
     {
         User::factory()->admin()->create();
 
-        $this->get('/login/telegram/'.str_repeat('a', 48))->assertRedirect('/login');
+        $this->post('/login/telegram/'.str_repeat('a', 48))->assertRedirect('/login');
         $this->assertGuest();
     }
 }
