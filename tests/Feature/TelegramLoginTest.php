@@ -61,4 +61,15 @@ class TelegramLoginTest extends TestCase
         $this->post('/login/telegram/'.str_repeat('a', 48))->assertRedirect('/login');
         $this->assertGuest();
     }
+
+    public function test_link_works_when_cache_returns_id_as_string(): void
+    {
+        // Так отдаёт Redis на сервере: «Ссылка устарела» у владельца 19.12.2026.
+        $admin = User::factory()->admin()->create();
+        $token = str_repeat('b', 48);
+        $this->app->make('cache')->store()->put('telegram-login:'.hash('sha256', $token), (string) $admin->id, 600);
+
+        $this->post('/login/telegram/'.$token)->assertRedirect('/');
+        $this->assertAuthenticatedAs($admin);
+    }
 }

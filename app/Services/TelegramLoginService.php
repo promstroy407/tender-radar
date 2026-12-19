@@ -56,9 +56,10 @@ class TelegramLoginService
     /** Пользователь по ссылке; ссылка после этого больше не действует. */
     public function consume(string $token): ?User
     {
+        // Redis отдаёт числа строкой («1»), массив в тестах — числом: принимаем оба.
         $id = $this->cache->pull(self::CACHE_PREFIX.hash('sha256', $token));
 
-        return is_int($id) ? User::query()->find($id) : null;
+        return (is_int($id) || (is_string($id) && ctype_digit($id))) ? User::query()->find((int) $id) : null;
     }
 
     private function admin(): ?User
