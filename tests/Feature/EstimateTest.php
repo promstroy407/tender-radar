@@ -14,6 +14,7 @@ use App\Models\EstimateLine;
 use App\Models\EstimateMaterial;
 use App\Models\PriceItem;
 use App\Models\User;
+use App\Services\Estimates\EstimateCalculator;
 use App\Services\Estimates\PriceMatcher;
 use App\Services\Estimates\PriceResolver;
 use Database\Seeders\PriceItemSeeder;
@@ -447,6 +448,25 @@ class EstimateTest extends TestCase
         $this->actingAs($this->admin())->post('/prices', [
             'section' => 'space', 'name' => '', 'unit' => 'литр', 'price_rubles' => '12,345', 'keywords' => '',
         ])->assertSessionHasErrors(['section', 'name', 'unit', 'price_rubles', 'keywords']);
+    }
+
+    public function test_one_source_of_volumes_estimate_over_statement_and_project(): void
+    {
+        // Закупки 3457 и 3397: смета с шифрами, ведомость объёмов к ней и проект —
+        // одни и те же извещатели. Считаем только смету; ручную работу — всегда.
+        $estimate = Estimate::factory()->create();
+        $item = PriceItem::factory()->create(['work_price_kopecks' => 100_000, 'work_price_is_market' => false, 'gesn_code' => null]);
+        $smeta = EstimateFile::factory()->create(['estimate_id' => $estimate->id, 'is_estimate' => true]);
+        $statement = EstimateFile::factory()->create(['estimate_id' => $estimate->id]);
+        foreach ([$smeta, $statement] as $file) {
+            EstimateLine::factory()->create(['estimate_id' => $estimate->id, 'estimate_file_id' => $file->id, 'price_item_id' => $item->id, 'quantity_milli' => 120_000, 'unit' => 'шт']);
+        }
+        EstimateLine::factory()->create(['estimate_id' => $estimate->id, 'estimate_file_id' => null, 'price_item_id' => $item->id, 'quantity_milli' => 1_000, 'unit' => 'шт', 'match' => LineMatch::Manual]);
+
+        $estimate = $estimate->fresh() ?? $estimate;
+        $summary = $this->app->make(EstimateCalculator::class)->summarize($estimate, $estimate->lines()->with('priceItem')->get());
+
+        $this->assertSame(121 * 100_000, $summary->priceListKopecks);
     }
 
     private function admin(): User

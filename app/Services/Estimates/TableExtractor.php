@@ -63,6 +63,16 @@ class TableExtractor
     }
 
     /**
+     * Таблица — смета: в шапке есть колонка шифра расценки («Шифр», «Обоснование»).
+     *
+     * @param  list<list<string|int|float|null>>  $rows
+     */
+    public function hasCodeColumn(array $rows): bool
+    {
+        return ($this->findHeader($rows)['code'] ?? null) !== null;
+    }
+
+    /**
      * @param  list<list<string|int|float|null>>  $rows
      * @return array{row: int, name: int, unit: int|null, qty: int, material: int|null, code: int|null, position: int|null}|null
      */

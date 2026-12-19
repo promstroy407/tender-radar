@@ -41,18 +41,19 @@ class EstimateCalculator
         $regionCode = $estimate->regionCode();
         $marketLines = $marketKopecks = 0;
 
-        // Есть смета заказчика с работами — по нашему прайсу считаем её же, а не проект:
-        // иначе один и тот же объём попадёт дважды.
-        $normativeIds = [];
+        // Одни и те же объёмы описывают смета, её ведомость объёмов и проект — считаем
+        // один источник, самый надёжный из тех, где есть позиции: смета с итогами,
+        // затем смета с шифрами расценок, затем остальное.
+        $rank = [];
         foreach ($estimate->files as $file) {
             /** @var EstimateFile $file */
-            if ($file->norm_total_kopecks !== null) {
-                $normativeIds[$file->id] = true;
-            }
+            $rank[$file->id] = $file->sourceRank();
         }
-        if ($lines->contains(fn (EstimateLine $line): bool => isset($normativeIds[$line->estimate_file_id]))) {
-            $lines = $lines->filter(fn (EstimateLine $line): bool => isset($normativeIds[$line->estimate_file_id]))->values();
-        }
+        // Работы, добавленные вручную (без файла), считаются всегда.
+        $fromFiles = $lines->filter(fn (EstimateLine $line): bool => $line->estimate_file_id !== null);
+        $best = (int) ($fromFiles->map(fn (EstimateLine $line): int => $rank[(int) $line->estimate_file_id] ?? 0)->max() ?? 0);
+        $lines = $lines->filter(fn (EstimateLine $line): bool => $line->estimate_file_id === null
+            || ($rank[$line->estimate_file_id] ?? 0) === $best)->values();
 
         foreach ($lines as $line) {
             // Мусор разбора, прочитанный до появления фильтра, тоже не показываем и не считаем.

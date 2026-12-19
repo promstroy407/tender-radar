@@ -168,6 +168,8 @@ class EstimateParsingTest extends TestCase
 
         $this->assertTrue($extractor->hasHeader([['№', 'Наименование', 'Ед. изм.', 'Кол-во']]));
         $this->assertFalse($extractor->hasHeader([['17', '1', '249', '1.13-5205-5-1/1', 'Пробивка борозд', 'м', '289']]));
+        $this->assertTrue($extractor->hasCodeColumn([['№ п/п', 'Обоснование', 'Наименование работ и затрат', 'Ед. изм.', 'Кол-во']]));
+        $this->assertFalse($extractor->hasCodeColumn([['№', 'Наименование', 'Ед. изм.', 'Кол-во']]));
     }
 
     private function extractor(): TableExtractor
