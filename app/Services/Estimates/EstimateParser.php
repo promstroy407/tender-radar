@@ -40,13 +40,16 @@ class EstimateParser
             // Листы без шапки в книге, где шапка есть, — служебные данные сметной программы
             // (Smeta.RU хранит там ту же смету ещё раз): их строки не считаем.
             $withHeader = array_values(array_filter($tables, fn (array $rows): bool => $this->extractor->hasHeader($rows)));
+            // В книге со сметой (лист с шифрами расценок) другие листы — её же ведомость
+            // объёмов и ресурсов (закупка 3431): позиции берём только со сметы.
+            $estimateSheets = array_values(array_filter($withHeader, fn (array $rows): bool => $this->extractor->hasCodeColumn($rows)));
             $lines = [];
-            foreach ($withHeader !== [] ? $withHeader : $tables as $rows) {
+            foreach ($estimateSheets !== [] ? $estimateSheets : ($withHeader !== [] ? $withHeader : $tables) as $rows) {
                 array_push($lines, ...$this->extractor->extract($rows));
             }
 
             $totals = $this->normative->extract($tables);
-            $isEstimate = $totals !== null || array_filter($withHeader, fn (array $rows): bool => $this->extractor->hasCodeColumn($rows)) !== [];
+            $isEstimate = $totals !== null || $estimateSheets !== [];
 
             // ТЗ в Word без таблицы объёмов: черновик работ по тексту («Длина – 113 м», «Количество – 2 шт»).
             if ($lines === [] && $totals === null && $file->extension() === 'docx') {
