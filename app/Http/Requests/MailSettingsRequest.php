@@ -14,6 +14,14 @@ class MailSettingsRequest extends FormRequest
         return $this->user()?->can('update', Setting::class) ?? false;
     }
 
+    /** Пароль копируют с пробелами между группами букв — пробелы не часть пароля. */
+    protected function prepareForValidation(): void
+    {
+        if (is_string($this->input('password'))) {
+            $this->merge(['password' => preg_replace('/\s+/u', '', $this->input('password'))]);
+        }
+    }
+
     /**
      * Пустой пароль — оставить прежний; флажок «удалить» — стереть.
      *
@@ -46,7 +54,7 @@ class MailSettingsRequest extends FormRequest
 
     public function password(): ?string
     {
-        $value = str_replace(' ', '', $this->string('password')->toString());
+        $value = $this->string('password')->toString();
 
         return $value === '' ? null : $value;
     }
