@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordController;
+use App\Http\Controllers\Auth\TelegramLoginController;
 use App\Http\Controllers\AutoOfferController;
 use App\Http\Controllers\CalculatorController;
 use App\Http\Controllers\ContractController;
@@ -38,6 +39,11 @@ use Illuminate\Support\Facades\Route;
 Route::middleware('guest')->group(function (): void {
     Route::get('login', [LoginController::class, 'show'])->name('login');
     Route::post('login', [LoginController::class, 'store']);
+    // Вход без пароля: ссылка от бота в Telegram владельца (19.12.2026).
+    Route::post('login/telegram', [TelegramLoginController::class, 'send'])->name('login.telegram.send');
+    Route::get('login/telegram/{token}', [TelegramLoginController::class, 'enter'])
+        ->where('token', '[A-Za-z0-9]{48}')
+        ->name('login.telegram');
 });
 
 Route::middleware('auth')->group(function (): void {
