@@ -49,7 +49,7 @@ class ContactPageParser
             } elseif ($result['whatsapp'] === null && preg_match('#(?:wa\.me/|whatsapp\.com/send/?\?phone=|whatsapp://send\?phone=)\+?(\d{10,15})#i', $href, $m) === 1) {
                 $result['whatsapp'] = $this->phones->normalizePhone($m[1]);
             } elseif ($result['phone'] === null && str_starts_with(mb_strtolower($href), 'tel:')) {
-                $raw = trim(urldecode(substr($href, 4)));
+                $raw = trim(rawurldecode(substr($href, 4)));
                 $result['phone'] = $this->phones->normalizePhone($raw) !== null ? mb_substr($raw, 0, 30) : null;
             }
 
