@@ -25,13 +25,14 @@ class TelegramLoginTest extends TestCase
 
         $text = (string) OwnerMessage::query()->sole()->text;
         $this->assertSame(1, preg_match('#/login/telegram/([A-Za-z0-9]{48})#', $text, $m));
+        $token = $m[1] ?? '';
 
-        $this->get('/login/telegram/'.$m[1])->assertRedirect('/');
+        $this->get('/login/telegram/'.$token)->assertRedirect('/');
         $this->assertAuthenticatedAs($admin);
 
         // Второй раз ссылка не работает.
         $this->post('/logout');
-        $this->get('/login/telegram/'.$m[1])->assertRedirect('/login')->assertSessionHas('error');
+        $this->get('/login/telegram/'.$token)->assertRedirect('/login')->assertSessionHas('error');
         $this->assertGuest();
     }
 
