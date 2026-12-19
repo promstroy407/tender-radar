@@ -71,6 +71,7 @@ class AutoOfferTest extends TestCase
 
         // Мимо: просчёт неправдоподобный — 2 наши позиции; работы дороже всего контракта.
         $this->withProject(Contract::factory()->create($fresh + ['subject' => 'Две позиции', 'amount_kopecks' => 600_000_000]), lines: 2);
+        $this->withProject(Contract::factory()->create($fresh + ['subject' => 'Наших работ меньше 400 тысяч', 'amount_kopecks' => 600_000_000]), quantityMilli: 10_000);
         $this->withProject(Contract::factory()->create($fresh + ['subject' => 'Работы дороже контракта', 'amount_kopecks' => 150_000_000]), quantityMilli: 4_000_000);
 
         // Два контракта одного победителя — одно письмо, по большему.
@@ -125,9 +126,9 @@ class AutoOfferTest extends TestCase
 
     /**
      * Документация загружена в смету, и в ней нашлись наши работы из прайса:
-     * $lines строк по 10 шт × 760 ₽ = 7 600 ₽ каждая.
+     * $lines строк по 120 шт × 760 ₽ = 91 200 ₽ каждая (5 строк — 456 000 ₽, выше порога 400 000 ₽).
      */
-    private function withProject(Contract $contract, bool $matched = true, int $lines = 5, int $quantityMilli = 10_000): Contract
+    private function withProject(Contract $contract, bool $matched = true, int $lines = 5, int $quantityMilli = 120_000): Contract
     {
         $estimate = Estimate::factory()->create(['contract_id' => $contract->id]);
         $file = EstimateFile::factory()->create(['estimate_id' => $estimate->id]);

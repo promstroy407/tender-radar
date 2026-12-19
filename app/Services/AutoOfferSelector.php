@@ -22,7 +22,8 @@ use Illuminate\Database\Eloquent\Collection;
  * - подписан не раньше FRESH_DAYS дней назад — подрядчика ещё ищут;
  * - у победителя есть почта;
  * - по контракту нет сделки и письма (в том числе «не наше»);
- * - этому победителю не писали последние COMPANY_PAUSE_DAYS дней.
+ * - этому победителю не писали последние COMPANY_PAUSE_DAYS дней;
+ * - наших работ по просчёту не меньше MIN_WORKS_KOPECKS.
  * Сначала крупные: при дневном лимите письма уходят по самым большим контрактам.
  */
 class AutoOfferSelector
@@ -32,6 +33,9 @@ class AutoOfferSelector
     public const COMPANY_PAUSE_DAYS = 30;
 
     public const MIN_PRICED_LINES = 5;
+
+    /** Наших работ по просчёту не меньше 400 000 ₽ — мелкие объекты не берём (владелец 19.12.2026). */
+    public const MIN_WORKS_KOPECKS = 40_000_000;
 
     public function __construct(
         private readonly EstimateCalculator $calculator,
@@ -78,7 +82,7 @@ class AutoOfferSelector
         $summary = $this->calculator->summarize($contract->estimate, $contract->estimate->lines()->with('priceItem')->get());
 
         return $summary->linesPriced >= self::MIN_PRICED_LINES
-            && $summary->priceListKopecks > 0
+            && $summary->priceListKopecks >= self::MIN_WORKS_KOPECKS
             && $summary->priceListKopecks <= $contract->amount_kopecks;
     }
 }
