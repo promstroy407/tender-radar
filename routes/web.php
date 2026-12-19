@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Auth\LoginController;
+use App\Http\Controllers\Auth\PasswordController;
 use App\Http\Controllers\AutoOfferController;
 use App\Http\Controllers\CalculatorController;
 use App\Http\Controllers\ContractController;
@@ -41,6 +42,7 @@ Route::middleware('guest')->group(function (): void {
 
 Route::middleware('auth')->group(function (): void {
     Route::post('logout', [LoginController::class, 'destroy'])->name('logout');
+    Route::put('password', [PasswordController::class, 'update'])->name('password.update');
 
     // Экраны по макету: Тендеры → Карточка → Сделки, Шаблон КП, Настройки.
     Route::get('/', [TenderController::class, 'index'])->name('home');
