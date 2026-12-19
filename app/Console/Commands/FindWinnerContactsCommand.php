@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace App\Console\Commands;
 
-use App\Models\Company;
 use App\Services\AutoOfferSelector;
 use App\Services\Contacts\CompanyContactsFinder;
 use Illuminate\Console\Command;
@@ -26,7 +25,7 @@ class FindWinnerContactsCommand extends Command
         $checked = 0;
         foreach ($selector->candidates(Carbon::now()) as $contract) {
             $company = $contract->company;
-            if ($company instanceof Company && ($company->contacts_checked_at === null || $company->contacts_checked_at->lt($since))) {
+            if (($company->contacts_checked_at === null || $company->contacts_checked_at->lt($since))) {
                 $finder->find($company);
                 $checked++;
             }
