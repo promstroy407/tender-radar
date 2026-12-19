@@ -16,6 +16,7 @@ use Illuminate\Notifications\Notifiable;
  * @property int $id
  * @property string $name
  * @property string $email
+ * @property string $password
  * @property bool $is_admin
  */
 #[Fillable(['name', 'email', 'password'])]

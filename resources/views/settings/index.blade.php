@@ -81,6 +81,27 @@
     </section>
 
     <section class="card">
+        <h2 class="section-title">Мой вход</h2>
+        <p class="muted">Почта для входа: <b>{{ auth()->user()?->email }}</b></p>
+        <form method="post" action="{{ route('password.update') }}" autocomplete="off">
+            @csrf
+            @method('put')
+            <label>
+                Новый пароль (не меньше 12 символов)
+                <input type="password" name="password" required minlength="12" autocomplete="new-password">
+            </label>
+            <label>
+                Ещё раз
+                <input type="password" name="password_confirmation" required minlength="12" autocomplete="new-password">
+            </label>
+            @error('password')
+                <p class="error">{{ $message }}</p>
+            @enderror
+            <button type="submit">Сменить пароль</button>
+        </form>
+    </section>
+
+    <section class="card">
         <div class="between">
             <span>{{ auth()->user()?->email }}</span>
             <form method="post" action="{{ route('logout') }}">
